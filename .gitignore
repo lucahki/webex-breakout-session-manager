@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+dist/
+*.part
+# never commit meeting data
+*.xlsx
+*.csv
+!tests/fixtures/*.csv

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en" class="mds-theme-stable-lightWebex" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webex Breakout Session Manager</title>
+<script src="/web/theme.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@momentum-design/icons@0.54.0/dist/data/MomentumFontIcons.css"
+      integrity="sha384-cRTwUMmzKBtfI4txd/iehWhZp7TowC6EHDTTfeR4fA88pF5oezPFRmSCub32x7JR" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@momentum-design/tokens@0.10.4/dist/css/theme/webex/light-stable.css"
+      integrity="sha384-aHuoM9vQGc4bIdjh/+QTsoAEtH5+fnRhLomr3VcTcFxTrheFiGnt26SoPv05oTWI" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@momentum-design/tokens@0.10.4/dist/css/theme/webex/dark-stable.css"
+      integrity="sha384-xo4f17YKVYq4xv2I3xxGoS+l3GhukPTuhpQTP7FT+M0nq9gCMQkzpohl5DJo6Zom" crossorigin="anonymous">
+<link rel="stylesheet" href="/web/app.css">
+<link rel="icon" href="/web/favicon.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><i class="icon icon-webex-meetings-filled" aria-hidden="true"></i><span class="brand-name">Webex Breakout Session Manager<span class="ver" id="ver"></span></span></div>
+  <div class="right">
+    <button class="chip off" id="connChip" type="button"><i class="icon icon-sign-in-regular" aria-hidden="true"></i><span id="connText">Connect to Webex</span></button>
+    <div class="seg" id="themeSeg" role="radiogroup" aria-label="Color theme">
+      <button type="button" role="radio" data-theme-opt="system" title="Follow the system setting"><i class="icon icon-display-regular" aria-hidden="true"></i><span class="lbl">System</span></button>
+      <button type="button" role="radio" data-theme-opt="light" title="Light"><i class="icon icon-brightness-high-regular" aria-hidden="true"></i><span class="lbl">Light</span></button>
+      <button type="button" role="radio" data-theme-opt="dark" title="Dark"><i class="icon icon-quiet-hours-presence-regular" aria-hidden="true"></i><span class="lbl">Dark</span></button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="banner" id="updateBanner" hidden>
+    <i class="icon icon-cloud-download-regular" aria-hidden="true"></i>
+    <div class="grow"><b id="updTitle"></b><div class="hint top">Don't update during a meeting. It takes about a minute and the app restarts by itself.</div>
+      <details><summary>What's new</summary><div class="notes" id="updNotes"></div></details></div>
+    <div class="row"><button class="btn primary small" id="updApply" type="button">Update now</button><button class="btn ghost small" id="updLater" type="button">Later</button></div>
+  </div>
+  <div id="mUpd"></div>
+
+  <!-- connect -->
+  <section class="card" id="connectCard" hidden>
+    <div class="step"><i class="icon icon-sign-in-regular" aria-hidden="true"></i><h2>Connect to Webex</h2></div>
+    <div class="row">
+      <input type="password" id="token" placeholder="Paste your Webex access token" autocomplete="off" spellcheck="false" aria-label="Webex access token">
+      <button class="btn primary" id="connect" type="button">Connect</button>
+      <button class="btn ghost" id="disconnect" type="button" hidden>Disconnect</button>
+    </div>
+    <p class="hint">Get your token: open <a href="https://developer.webex.com/docs/getting-started" target="_blank" rel="noopener">developer.webex.com <i class="icon icon-pop-out-regular" aria-hidden="true"></i></a>,
+      sign in, and copy your <b>Personal Access Token</b>. It lasts 12 hours and is never saved on this laptop. Use the meeting host's token.</p>
+    <div id="mConn"></div>
+  </section>
+
+  <!-- event -->
+  <section class="card eventbar" id="eventBar">
+    <div class="top">
+      <i class="icon icon-calendar-month-regular" aria-hidden="true"></i>
+      <h1 id="evName"></h1>
+      <span style="flex:1"></span>
+      <div class="iconbar">
+        <button class="btn only sq" id="evSwitch" type="button" data-tip="Switch to another event" aria-label="Switch to another event"><i class="icon icon-calendar-month-regular" aria-hidden="true"></i></button>
+        <button class="btn only sq" id="evNew" type="button" data-tip="New event: its own files, settings and reports" aria-label="New event"><i class="icon icon-plus-regular" aria-hidden="true"></i></button>
+        <button class="btn only sq" id="evRename" type="button" data-tip="Rename this event" aria-label="Rename this event"><i class="icon icon-edit-regular" aria-hidden="true"></i></button>
+        <button class="btn only sq" id="evFolder" type="button" data-tip="Open this event's folder (uploaded files and everything the app made)" aria-label="Open this event's folder"><i class="icon icon-open-in-folder-regular" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <div class="meet" id="evMeeting"></div>
+    <div class="row" id="evLinkRow" hidden>
+      <input type="text" id="evQuery" placeholder="Meeting number (e.g. 2634 123 4567) or meeting link" aria-label="Meeting number or link">
+      <button class="btn" id="evLink" type="button"><i class="icon icon-link-regular" aria-hidden="true"></i>Link meeting</button>
+    </div>
+    <div class="facts" id="evFacts"></div>
+    <div id="mEv"></div>
+  </section>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="before" id="t-before"><i class="icon icon-calendar-add-regular" aria-hidden="true"></i>Before the meeting</button>
+    <button class="tab" role="tab" data-tab="during" id="t-during"><i class="icon icon-breakout-session-regular" aria-hidden="true"></i>During the meeting</button>
+    <button class="tab" role="tab" data-tab="after" id="t-after"><i class="icon icon-file-spreadsheet-regular" aria-hidden="true"></i>After the meeting</button>
+  </div>
+
+  <!-- ===================== BEFORE ===================== -->
+  <div id="p-before" role="tabpanel" aria-labelledby="t-before">
+    <section class="card" id="cA">
+      <div class="step"><span class="num" id="nA">1</span><h2>Breakout sessions and staff</h2></div>
+      <p class="hint top">A .csv or .xlsx with one row per breakout session: <b>Name of Breakout Session</b> (required), and optionally Track,
+        Session Lead, Session Support, Email address 1 (lead) and Email address 2 (support). Only one session for a track? Its name becomes a
+        pattern: &ldquo;Session&rdquo; becomes Session 1, Session 2, &hellip;</p>
+      <div class="drop" style="margin-top:10px">
+        <a class="btn small" href="/templates/rooms-and-staff.csv" download><i class="icon icon-download-regular" aria-hidden="true"></i>Template</a>
+        <input type="file" id="staffFile" accept=".csv,.xlsx" aria-label="Sessions and staff file">
+        <button class="btn ghost small" id="staffRemove" type="button" hidden><i class="icon icon-delete-regular" aria-hidden="true"></i>Remove</button>
+      </div>
+      <div id="staffInfo"></div>
+      <div id="mA"></div>
+    </section>
+
+    <section class="card" id="cB">
+      <div class="step"><span class="num" id="nB">2</span><h2>Registrations</h2></div>
+      <p class="hint top" id="regHelp"></p>
+      <div class="drop">
+        <input type="file" id="regFile" accept=".csv,.xlsx" aria-label="Registration file">
+        <button class="btn ghost small" id="regRemove" type="button" hidden><i class="icon icon-delete-regular" aria-hidden="true"></i>Remove</button>
+      </div>
+      <div id="regInfo"></div>
+      <div id="mB"></div>
+    </section>
+
+    <section class="card disabled" id="cC">
+      <div class="step"><span class="num" id="nC">3</span><h2>Create the session assignments</h2></div>
+      <label class="check">
+        <input type="checkbox" id="optExclude" checked>
+        Leave out registrants with email addresses at <input type="text" id="optDomain" value="" placeholder="your domain" aria-label="Domain to leave out">
+      </label>
+      <p class="hint top" style="margin:-4px 0 10px 26px">Session staff from step 1 are always included.</p>
+      <div class="opts">
+        <label>Minimum session size<input type="number" id="optMin" min="1" step="1" placeholder="not set"></label>
+        <label>Maximum number of sessions
+          <span class="pair"><input type="number" id="optMax" min="1" max="100" step="1" placeholder="not set">
+            <select id="optScope" aria-label="Apply the maximum per track or in total" hidden>
+              <option value="track">per track</option><option value="total">total across tracks</option>
+            </select></span></label>
+      </div>
+      <p class="hint" id="optHelp">Leave these empty to use every session from step 1, filled evenly.</p>
+      <div style="margin-top:12px"><button class="btn primary big" id="prepare" type="button"><i class="icon icon-breakout-session-regular" aria-hidden="true"></i>Create session assignments</button></div>
+      <div id="mC"></div>
+      <div id="prepResult"></div>
+    </section>
+
+    <section class="card disabled" id="cD">
+      <div class="step"><span class="num" id="nD">4</span><h2>Put the breakout session preassignments in Webex</h2></div>
+      <div class="choice" role="radiogroup" aria-label="How to put the breakout session preassignments in Webex">
+        <label><input type="radio" name="pushMode" value="manual" id="pmManual" checked>
+          <span><b>I'll import the CSV in Webex myself</b><small>Upload the CSV on your Webex site when you edit the meeting.</small></span></label>
+        <label><input type="radio" name="pushMode" value="api" id="pmApi">
+          <span><b>Send them to Webex for me</b><small>The app sets the meeting's breakout sessions directly. Only before the meeting starts.</small></span></label>
+      </div>
+      <div id="pushManual"></div>
+      <div id="pushApi" hidden>
+        <p class="hint top" id="pushNeeds"></p>
+        <button class="btn" id="pushCheck" type="button"><i class="icon icon-search-regular" aria-hidden="true"></i>Check the meeting in Webex</button>
+        <div id="pushPreview"></div>
+      </div>
+      <div id="pushLast"></div>
+      <div id="pushNext"></div>
+      <div id="mD"></div>
+    </section>
+  </div>
+
+  <!-- ===================== DURING ===================== -->
+  <div id="p-during" role="tabpanel" aria-labelledby="t-during" hidden>
+    <section class="card" id="c1">
+      <div class="step"><span class="num" id="n1">1</span><h2>Find the live meeting</h2></div>
+      <div class="row">
+        <button class="btn primary" id="liveFind" type="button"><i class="icon icon-search-regular" aria-hidden="true"></i><span id="liveFindLbl">Find the live meeting</span></button>
+        <button class="btn" id="liveList" type="button"><i class="icon icon-meetings-regular" aria-hidden="true"></i>Show my live meetings</button>
+      </div>
+      <div id="liveMeetings" class="meetings"></div>
+      <div id="m1"></div>
+    </section>
+
+    <section class="card disabled" id="c2">
+      <div class="step"><span class="num">2</span><h2>Snapshot of who's in the meeting <span class="opt">(optional)</span></h2></div>
+      <label class="check"><input type="checkbox" id="breakout"> Also include people who are in breakout sessions right now</label>
+      <button class="btn go big" id="snap" type="button"><i class="icon icon-participant-list-regular" aria-hidden="true"></i>Take snapshot</button>
+      <div id="m2"></div>
+      <div id="snapResult"></div>
+    </section>
+
+    <section class="card disabled" id="c3">
+      <div class="step"><span class="num">3</span><h2>Breakout action plan</h2></div>
+      <p class="hint top">Shortly before you click <b>Start breakout sessions</b>. The app takes a fresh snapshot and compares it with the session assignment CSV.</p>
+      <div id="csvSource" class="hint"></div>
+      <div class="drop" style="margin-top:6px"><input type="file" id="csvFile" accept=".csv,.xlsx" aria-label="Session assignment CSV"></div>
+      <div id="csvInfo"></div>
+      <div class="box" id="groupBox" hidden>
+        <h3>Groups of sessions</h3>
+        <p class="hint top" id="groupIntro"></p>
+        <div id="groupChoice">
+          <label class="check"><input type="radio" name="gmode" id="gUse" value="groups"> Use these groups (moves stay within a group)</label>
+          <label class="check"><input type="radio" name="gmode" id="gOne" value="one"> Treat all sessions as one group</label>
+        </div>
+        <div id="groupSummary" class="facts"></div>
+        <details id="groupEdit"><summary>Edit groups</summary>
+          <p class="hint">Type a group name for each session. Sessions with the same group name are planned together.</p>
+          <div class="tablewrap"><table><thead><tr><th>Session (from the CSV)</th><th style="width:40%">Group</th></tr></thead><tbody id="groupRows"></tbody></table></div>
+          <datalist id="groupNames"></datalist>
+        </details>
+        <div class="row" style="margin-top:10px" id="confirmRow"><button class="btn" id="confirmGroups" type="button"><i class="icon icon-check-regular" aria-hidden="true"></i>Confirm groups</button><span id="groupStatus"></span></div>
+        <div id="mG"></div>
+      </div>
+      <div class="box" id="fbBox">
+        <h3>People who weren't preassigned <span class="hint" style="font-weight:400">(optional)</span></h3>
+        <p class="hint top">The event's registration report places people who are in the meeting but not in the CSV: looked up by email, then by full name, and put in a session of the track they picked.</p>
+        <div id="fbSource" class="hint"></div>
+        <div id="fbInfo"></div>
+        <div id="mF"></div>
+      </div>
+      <div class="opts" style="margin-top:12px">
+        <label>Internal email domain<input type="text" id="liveDomain" placeholder="e.g. example.com"></label>
+        <label>Minimum session size<input type="number" id="liveMin" min="1" step="1"></label>
+      </div>
+      <p class="hint" id="liveDomainHelp"></p>
+      <div style="margin-top:12px"><button class="btn primary big" id="plan" type="button" disabled><i class="icon icon-list-numbered-regular" aria-hidden="true"></i><span id="planLbl">Build action plan</span></button></div>
+      <p class="hint" id="planHint"></p>
+      <div id="m3"></div>
+      <div id="planResult"></div>
+    </section>
+
+    <section class="card disabled" id="c4">
+      <div class="step"><span class="num">4</span><h2>Check the sessions</h2></div>
+      <p class="hint top">After you click <b>Start breakout sessions</b>: see who isn't in the session the plan put them in, and who is still in the main session. It only reads from Webex.</p>
+      <button class="btn primary big" id="check" type="button"><i class="icon icon-people-insights-regular" aria-hidden="true"></i>Check the sessions</button>
+      <div id="m4"></div>
+      <div id="checkResult"></div>
+    </section>
+  </div>
+
+  <!-- ===================== AFTER ===================== -->
+  <div id="p-after" role="tabpanel" aria-labelledby="t-after" hidden>
+    <section class="card" id="a1">
+      <div class="step"><span class="num">1</span><h2>Choose the meeting</h2></div>
+      <div class="row">
+        <button class="btn primary" id="aFind" type="button"><i class="icon icon-search-regular" aria-hidden="true"></i><span id="aFindLbl">Find the sessions of this event's meeting</span></button>
+        <button class="btn" id="aRecent" type="button"><i class="icon icon-recents-regular" aria-hidden="true"></i>My meetings from the last 30 days</button>
+      </div>
+      <p class="hint">Webex lists a meeting about 15 minutes after it ends. A meeting that was started more than once has one entry per session.</p>
+      <div id="aMeetings" class="meetings"></div>
+      <div id="mA1"></div>
+    </section>
+
+    <section class="card disabled" id="a2">
+      <div class="step"><span class="num">2</span><h2>Get the attendance report</h2></div>
+      <p class="hint top">Everyone's join and leave times, for the whole meeting and for each breakout session. It only reads from Webex.</p>
+      <div class="box">
+        <h3>Compare with <span class="hint" style="font-weight:400">(optional)</span></h3>
+        <label class="check"><input type="checkbox" id="aUseCsv" checked> <span id="aCsvInfo"></span></label>
+        <div class="drop" style="margin:-4px 0 12px 26px"><span class="names">Use a different session CSV for this report:</span>
+          <input type="file" id="aCsvFile" accept=".csv,.xlsx" aria-label="Session CSV for the report">
+          <button class="btn ghost small" id="aCsvBack" type="button" hidden><i class="icon icon-undo-regular" aria-hidden="true"></i>Use the event's file</button></div>
+        <label class="check"><input type="checkbox" id="aUseRegs" checked> <span id="aRegInfo"></span></label>
+        <div class="drop" style="margin:-4px 0 12px 26px"><span class="names">Use a different registration report for this report:</span>
+          <input type="file" id="aRegFile" accept=".csv,.xlsx" aria-label="Registration report for the report">
+          <button class="btn ghost small" id="aRegBack" type="button" hidden><i class="icon icon-undo-regular" aria-hidden="true"></i>Use the event's file</button></div>
+        <div id="mA2s"></div>
+        <div class="opts"><label>Internal email domain (session staff, when there's no sessions sheet)<input type="text" id="aDomain" placeholder="e.g. example.com"></label></div>
+      </div>
+      <div style="margin-top:12px"><button class="btn primary big" id="aReport" type="button"><i class="icon icon-file-excel-regular" aria-hidden="true"></i>Get attendance report</button></div>
+      <div id="mA2"></div>
+      <div id="aResult"></div>
+    </section>
+  </div>
+  <footer class="foot" id="foot">
+    <span id="footVer"></span>
+    <button class="btn ghost small" id="footCheck" type="button"><i class="icon icon-refresh-regular" aria-hidden="true"></i>Check for updates</button>
+    <button class="btn ghost small" id="footBack" type="button" hidden><i class="icon icon-undo-regular" aria-hidden="true"></i><span id="footBackLbl"></span></button>
+    <span id="footMsg" class="names"></span>
+  </footer>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" class="in">
+    <h2 id="dlgTitle"></h2>
+    <div id="dlgBody"></div>
+    <div class="actions"><button class="btn" type="button" id="dlgCancel">Cancel</button><button class="btn primary" type="submit" value="ok" id="dlgOk">OK</button></div>
+  </form>
+</dialog>
+
+<script src="/web/app.js"></script>
+</body>
+</html>

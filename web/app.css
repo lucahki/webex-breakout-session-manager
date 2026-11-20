@@ -1,0 +1,262 @@
+/* Webex Breakout Session Manager. Colors come only from the --webex-snap-* variables below, which map to
+   Momentum Design tokens (Webex light/dark themes, loaded from the CDN). The fallback values keep
+   the page readable if the CDN can't be reached. The prefix avoids clashes with browser extensions. */
+:root {
+  --webex-snap-bg: var(--mds-color-theme-background-solid-secondary-normal, #f7f7f7);
+  --webex-snap-surface: var(--mds-color-theme-background-solid-primary-normal, #ffffff);
+  --webex-snap-surface-2: var(--mds-color-theme-background-solid-tertiary-normal, #ededed);
+  --webex-snap-ink: var(--mds-color-theme-text-primary-normal, #000000f2);
+  --webex-snap-muted: var(--mds-color-theme-text-secondary-normal, #000000b3);
+  --webex-snap-disabled-ink: var(--mds-color-theme-text-primary-disabled, #00000066);
+  --webex-snap-line: var(--mds-color-theme-outline-secondary-normal, #0000001f);
+  --webex-snap-input-line: var(--mds-color-theme-outline-input-normal, #00000080);
+  --webex-snap-input-line-active: var(--mds-color-theme-outline-input-active, #000000f2);
+  --webex-snap-focus: var(--mds-color-theme-focus-default-0, #0a78cc);
+  --webex-snap-primary: var(--mds-color-theme-button-primary-normal, #000000f2);
+  --webex-snap-primary-hover: var(--mds-color-theme-button-primary-hover, #000000cc);
+  --webex-snap-primary-pressed: var(--mds-color-theme-button-primary-pressed, #000000b3);
+  --webex-snap-primary-disabled: var(--mds-color-theme-button-primary-disabled, #0000001f);
+  --webex-snap-on-primary: var(--mds-color-theme-inverted-text-primary-normal, #fffffff2);
+  --webex-snap-secondary: var(--mds-color-theme-button-secondary-normal, #00000000);
+  --webex-snap-secondary-hover: var(--mds-color-theme-button-secondary-hover, #00000012);
+  --webex-snap-secondary-pressed: var(--mds-color-theme-button-secondary-pressed, #00000033);
+  --webex-snap-button-line: var(--mds-color-theme-outline-button-normal, #00000080);
+  --webex-snap-join: var(--mds-color-theme-button-join-normal, #2c824e);
+  --webex-snap-join-hover: var(--mds-color-theme-button-join-hover, #22673d);
+  --webex-snap-on-join: var(--mds-color-theme-common-text-primary-normal, #fffffff2);
+  --webex-snap-accent: var(--mds-color-theme-text-accent-normal, #0a78cc);
+  --webex-snap-accent-bg: var(--mds-color-theme-background-alert-theme-normal, #e5f2fc);
+  --webex-snap-selected: var(--mds-color-theme-background-primary-active, #0000001f);
+  --webex-snap-hover: var(--mds-color-theme-background-primary-hover, #00000012);
+  --webex-snap-ok-ink: var(--mds-color-theme-text-success-normal, #1d805f);
+  --webex-snap-ok-bg: var(--mds-color-theme-background-alert-success-normal, #e1f7ee);
+  --webex-snap-warn-ink: var(--mds-color-theme-text-warning-normal, #9a5a00);
+  --webex-snap-warn-bg: var(--mds-color-theme-background-alert-warning-normal, #fff3dc);
+  --webex-snap-error-ink: var(--mds-color-theme-text-error-normal, #ab0a15);
+  --webex-snap-error-bg: var(--mds-color-theme-background-alert-error-normal, #fdecec);
+  --webex-snap-tag-bg: var(--mds-color-theme-background-label-default-normal, #0000000d);
+  --webex-snap-control: var(--mds-color-theme-control-active-normal, #000000f2);
+  --webex-snap-overlay: var(--mds-color-theme-background-overlay-normal, #00000080);
+  --webex-snap-radius: 10px;
+}
+/* Dark: cards sit above the page, so page and card backgrounds swap. */
+:root[data-theme="dark"] {
+  --webex-snap-bg: var(--mds-color-theme-background-solid-primary-normal, #000000);
+  --webex-snap-surface: var(--mds-color-theme-background-solid-secondary-normal, #111111);
+  --webex-snap-surface-2: var(--mds-color-theme-background-solid-tertiary-normal, #191919);
+  --webex-snap-ink: var(--mds-color-theme-text-primary-normal, #fffffff2);
+  --webex-snap-muted: var(--mds-color-theme-text-secondary-normal, #ffffffb3);
+  --webex-snap-disabled-ink: var(--mds-color-theme-text-primary-disabled, #ffffff66);
+  --webex-snap-line: var(--mds-color-theme-outline-secondary-normal, #ffffff33);
+  --webex-snap-input-line: var(--mds-color-theme-outline-input-normal, #ffffff80);
+  --webex-snap-input-line-active: var(--mds-color-theme-outline-input-active, #fffffff2);
+  --webex-snap-focus: var(--mds-color-theme-focus-default-0, #64b4fa);
+  --webex-snap-primary: var(--mds-color-theme-button-primary-normal, #fffffff2);
+  --webex-snap-primary-hover: var(--mds-color-theme-button-primary-hover, #ffffffcc);
+  --webex-snap-primary-pressed: var(--mds-color-theme-button-primary-pressed, #ffffffb3);
+  --webex-snap-primary-disabled: var(--mds-color-theme-button-primary-disabled, #ffffff33);
+  --webex-snap-on-primary: var(--mds-color-theme-inverted-text-primary-normal, #000000f2);
+  --webex-snap-secondary-hover: var(--mds-color-theme-button-secondary-hover, #ffffff12);
+  --webex-snap-secondary-pressed: var(--mds-color-theme-button-secondary-pressed, #ffffff33);
+  --webex-snap-button-line: var(--mds-color-theme-outline-button-normal, #ffffff80);
+  --webex-snap-accent: var(--mds-color-theme-text-accent-normal, #64b4fa);
+  --webex-snap-accent-bg: var(--mds-color-theme-background-alert-theme-normal, #0b2c4b);
+  --webex-snap-selected: var(--mds-color-theme-background-primary-active, #ffffff33);
+  --webex-snap-hover: var(--mds-color-theme-background-primary-hover, #ffffff12);
+  --webex-snap-ok-ink: var(--mds-color-theme-text-success-normal, #4fcfa0);
+  --webex-snap-ok-bg: var(--mds-color-theme-background-alert-success-normal, #0f3326);
+  --webex-snap-warn-ink: var(--mds-color-theme-text-warning-normal, #f2b257);
+  --webex-snap-warn-bg: var(--mds-color-theme-background-alert-warning-normal, #3d2a08);
+  --webex-snap-error-ink: var(--mds-color-theme-text-error-normal, #fc8b98);
+  --webex-snap-error-bg: var(--mds-color-theme-background-alert-error-normal, #4a1015);
+  --webex-snap-tag-bg: var(--mds-color-theme-background-label-default-normal, #ffffff1a);
+  --webex-snap-control: var(--mds-color-theme-control-active-normal, #fffffff2);
+}
+
+* { box-sizing: border-box; }
+html { background: var(--webex-snap-bg); }
+body { margin: 0; background: var(--webex-snap-bg); color: var(--webex-snap-ink);
+       font: 15px/1.5 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+a { color: var(--webex-snap-accent); }
+:focus-visible { outline: 2px solid var(--webex-snap-focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+/* icons (Momentum icon font): <i class="icon icon-NAME" aria-hidden="true"></i> */
+.icon { font-size: 1.15em; vertical-align: -0.15em; line-height: 1; }
+.btn .icon { margin-right: 6px; }
+.btn.only .icon { margin-right: 0; }
+.spinning { display: inline-block; animation: webex-snap-spin 0.9s linear infinite; }
+@keyframes webex-snap-spin { to { transform: rotate(360deg); } }
+
+/* header */
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--webex-snap-surface); border-bottom: 1px solid var(--webex-snap-line);
+          display: flex; align-items: center; gap: 12px; padding: 10px 20px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; margin-right: auto; }
+.brand .icon { font-size: 22px; }
+.brand-name { display: inline-flex; align-items: baseline; gap: 8px; line-height: 1.2; }
+.brand .ver { font-weight: 400; color: var(--webex-snap-muted); font-size: 12px; }
+.topbar .right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.topbar .right > .chip, .topbar .right > .seg { height: 34px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--webex-snap-line); border-radius: 99px;
+        padding: 5px 12px; font: inherit; font-size: 13px; background: var(--webex-snap-secondary); color: var(--webex-snap-ink); cursor: pointer; }
+.chip:hover { background: var(--webex-snap-secondary-hover); }
+.chip.ok .icon { color: var(--webex-snap-ok-ink); }
+.chip.off .icon { color: var(--webex-snap-warn-ink); }
+.seg { display: inline-flex; align-items: stretch; border: 1px solid var(--webex-snap-line); border-radius: 99px; padding: 2px; gap: 2px; }
+.seg button { display: inline-flex; align-items: center; border: 0; background: none; color: var(--webex-snap-muted); border-radius: 99px; padding: 4px 9px; cursor: pointer; font: inherit; font-size: 13px; }
+.seg button[aria-checked="true"] { background: var(--webex-snap-selected); color: var(--webex-snap-ink); }
+.seg button:hover { color: var(--webex-snap-ink); }
+.seg .lbl { margin-left: 4px; }
+
+main { max-width: 820px; margin: 0 auto; padding: 20px 16px 80px; }
+.banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 16px; border-radius: var(--webex-snap-radius); margin-bottom: 14px;
+          background: var(--webex-snap-accent-bg); }
+.banner .icon { color: var(--webex-snap-accent); font-size: 20px; }
+.banner .grow { flex: 1; }
+.banner .notes { white-space: pre-wrap; font-size: 13px; color: var(--webex-snap-muted); margin-top: 4px; max-height: 120px; overflow: auto; }
+
+.card { background: var(--webex-snap-surface); border: 1px solid var(--webex-snap-line); border-radius: var(--webex-snap-radius);
+        padding: 18px 20px; margin-bottom: 14px; }
+.card.disabled { opacity: .55; }
+.card.disabled .btn, .card.disabled input, .card.disabled select { pointer-events: none; }
+.step { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.num { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--webex-snap-tag-bg);
+       font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+.num.done { background: var(--webex-snap-ok-bg); color: var(--webex-snap-ok-ink); }
+.step h2 { font-size: 16px; margin: 0; }
+.step .opt { font-weight: 400; color: var(--webex-snap-muted); font-size: 13px; }
+
+/* event bar */
+.eventbar { display: grid; gap: 10px; }
+.eventbar .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.eventbar h1 { font-size: 20px; margin: 0; }
+.eventbar select { max-width: 260px; }
+.eventbar .meet { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.eventbar .meet .icon { color: var(--webex-snap-muted); }
+.facts { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* controls */
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+input[type=text], input[type=password], input[type=number], select {
+  min-width: 0; padding: 8px 12px; font: inherit; color: var(--webex-snap-ink); background: var(--webex-snap-surface);
+  border: 1px solid var(--webex-snap-input-line); border-radius: 8px; }
+input[type=text], input[type=password] { flex: 1 1 240px; }
+input:focus, select:focus { outline: none; border-color: var(--webex-snap-input-line-active); box-shadow: 0 0 0 2px var(--webex-snap-focus); }
+input:disabled { color: var(--webex-snap-disabled-ink); }
+.btn { display: inline-flex; align-items: center; justify-content: center; font: inherit; font-weight: 600; font-size: 14px;
+       padding: 8px 16px; border-radius: 99px; cursor: pointer; border: 1px solid var(--webex-snap-button-line);
+       background: var(--webex-snap-secondary); color: var(--webex-snap-ink); text-decoration: none; white-space: nowrap; }
+.btn:hover { background: var(--webex-snap-secondary-hover); }
+.btn:active { background: var(--webex-snap-secondary-pressed); }
+.btn.primary { background: var(--webex-snap-primary); border-color: var(--webex-snap-primary); color: var(--webex-snap-on-primary); }
+.btn.primary:hover { background: var(--webex-snap-primary-hover); }
+.btn.primary:active { background: var(--webex-snap-primary-pressed); }
+.btn.go { background: var(--webex-snap-join); border-color: var(--webex-snap-join); color: var(--webex-snap-on-join); }
+.btn.go:hover { background: var(--webex-snap-join-hover); }
+.btn.ghost { border-color: transparent; }
+.iconbar { display: flex; gap: 6px; }
+.btn.sq { width: 38px; height: 38px; padding: 0; }
+.btn.sq .icon { font-size: 18px; }
+[data-tip] { position: relative; }
+[data-tip]:hover::after, [data-tip]:focus-visible::after {
+  content: attr(data-tip); position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: max-content; max-width: 240px;
+  padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: 400; line-height: 1.4; white-space: normal; text-align: left;
+  background: var(--webex-snap-primary); color: var(--webex-snap-on-primary); pointer-events: none; }
+.btn.small { padding: 4px 12px; font-size: 13px; }
+.btn.big { width: 100%; padding: 13px; font-size: 16px; }
+.btn:disabled { background: var(--webex-snap-primary-disabled); border-color: transparent; color: var(--webex-snap-disabled-ink); cursor: default; }
+label.check { display: flex; gap: 8px; align-items: center; margin: 0 0 10px; font-size: 14px; }
+label.check input[type=text] { flex: none; width: 140px; padding: 4px 8px; }
+.opts { display: flex; gap: 14px; flex-wrap: wrap; margin: 6px 0; }
+.opts label { display: grid; gap: 4px; font-size: 13px; color: var(--webex-snap-muted); flex: 1 1 200px; }
+.opts .pair { display: flex; gap: 8px; }
+.opts .pair input { flex: 1 1 auto; }
+.choice { display: grid; gap: 8px; margin: 6px 0 12px; }
+.choice label { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--webex-snap-line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+.choice label:has(input:checked) { border-color: var(--webex-snap-input-line-active); background: var(--webex-snap-hover); }
+.choice input { margin-top: 4px; }
+.choice small { display: block; color: var(--webex-snap-muted); }
+input[type=file] { font: inherit; font-size: 14px; max-width: 100%; color: var(--webex-snap-muted); }
+.drop { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+/* tabs */
+.tabs { display: flex; gap: 4px; margin: 4px 0 14px; border-bottom: 1px solid var(--webex-snap-line); }
+.tab { border: 0; border-bottom: 3px solid transparent; background: none; padding: 10px 14px; color: var(--webex-snap-muted);
+       font: inherit; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.tab:hover { color: var(--webex-snap-ink); }
+.tab[aria-selected="true"] { color: var(--webex-snap-ink); border-bottom-color: var(--webex-snap-ink); }
+
+/* text */
+.hint { color: var(--webex-snap-muted); font-size: 13px; margin: 8px 0 0; }
+.hint.top { margin-top: 0; }
+.ok { color: var(--webex-snap-ok-ink); font-weight: 600; margin-top: 10px; display: flex; gap: 6px; align-items: center; }
+.msg { margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 14px; display: flex; gap: 8px; align-items: flex-start; }
+.msg > .icon { margin-top: 2px; }
+.msg.error { background: var(--webex-snap-error-bg); color: var(--webex-snap-error-ink); }
+.msg.warn { background: var(--webex-snap-warn-bg); color: var(--webex-snap-ink); }
+.msg.warn > .icon { color: var(--webex-snap-warn-ink); }
+.msg.info { background: var(--webex-snap-accent-bg); }
+.msg.info > .icon { color: var(--webex-snap-accent); }
+.msg.good { background: var(--webex-snap-ok-bg); }
+.msg.good > .icon { color: var(--webex-snap-ok-ink); }
+.msg ol, .msg ul { margin: 6px 0 0; padding-left: 20px; }
+.tag { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px;
+       background: var(--webex-snap-tag-bg); }
+.tag.good { background: var(--webex-snap-ok-bg); color: var(--webex-snap-ok-ink); }
+.tag.bad { background: var(--webex-snap-error-bg); color: var(--webex-snap-error-ink); }
+.tag.warn { background: var(--webex-snap-warn-bg); color: var(--webex-snap-warn-ink); }
+.names { color: var(--webex-snap-muted); font-size: 13px; }
+.big-number { margin: 14px 0 2px; font-size: 26px; font-weight: 700; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--webex-snap-muted); font-size: 13px; margin: 12px 0; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--webex-snap-line); }
+details { margin-top: 10px; }
+summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+ol.steps { padding-left: 22px; margin: 10px 0; }
+ol.steps > li { margin: 0 0 10px; }
+ol.steps ul { margin: 6px 0 0; padding-left: 18px; }
+ol.steps ul li { margin: 0 0 6px; }
+.box { border: 1px solid var(--webex-snap-line); border-radius: 8px; padding: 12px 14px; margin-top: 14px; }
+.box h3 { font-size: 15px; margin: 0 0 6px; }
+
+/* lists and tables */
+.meetings { margin-top: 10px; display: grid; gap: 6px; }
+.meeting { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--webex-snap-line);
+           cursor: pointer; background: var(--webex-snap-surface); color: var(--webex-snap-ink); font: inherit; text-align: left; width: 100%; }
+.meeting:hover { background: var(--webex-snap-hover); }
+.meeting[aria-pressed="true"] { border-color: var(--webex-snap-input-line-active); background: var(--webex-snap-selected); }
+.meeting .t { font-weight: 600; }
+.meeting .m { color: var(--webex-snap-muted); font-size: 13px; }
+.meeting .grow { flex: 1; }
+.tablewrap { max-height: 360px; overflow: auto; border: 1px solid var(--webex-snap-line); border-radius: 8px; margin-top: 10px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--webex-snap-line); vertical-align: top; }
+th { position: sticky; top: 0; background: var(--webex-snap-surface); font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
+     color: var(--webex-snap-muted); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+td.e { color: var(--webex-snap-muted); word-break: break-all; }
+.files { display: grid; gap: 8px; margin-top: 12px; }
+.file-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+.file-row b { word-break: break-all; }
+input.gname { width: 100%; padding: 5px 8px; }
+
+/* dialog */
+dialog { border: 1px solid var(--webex-snap-line); border-radius: 14px; padding: 0; max-width: 520px; width: calc(100% - 32px);
+         background: var(--webex-snap-surface); color: var(--webex-snap-ink); }
+dialog::backdrop { background: var(--webex-snap-overlay); }
+dialog .in { padding: 20px 22px; }
+dialog h2 { margin: 0 0 8px; font-size: 18px; display: flex; gap: 8px; align-items: center; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+.foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; color: var(--webex-snap-muted); font-size: 13px; margin-top: 24px; }
+.card, .banner { min-width: 0; overflow-wrap: anywhere; }
+main > * { max-width: 100%; }
+@media (max-width: 640px) {
+  .topbar { padding: 8px 12px; }
+  .tabs { overflow-x: auto; }
+  .tab { white-space: nowrap; }
+  input[type=text], input[type=password] { flex-basis: 100%; }
+  label.check { flex-wrap: wrap; }
+  .seg .lbl { display: none; }
+  .card { padding: 14px; }
+  .tab { padding: 10px 8px; }
+}
