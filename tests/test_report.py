@@ -135,7 +135,7 @@ MOCK_PORT, APP_PORT = 9996, 8792
 home = tempfile.mkdtemp()
 mock = subprocess.Popen([sys.executable, os.path.join(HERE, "mock_webex.py"), str(MOCK_PORT)],
                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-env = dict(os.environ, HOME=home, NO_BROWSER="1", PORT=str(APP_PORT), WXSNAP_NO_UPDATE_CHECK="1",
+env = dict(os.environ, HOME=home, WXSNAP_DATA_DIR=os.path.join(home, "Webex Breakout Session Manager"), NO_BROWSER="1", PORT=str(APP_PORT), WXSNAP_NO_UPDATE_CHECK="1",
            WEBEX_API_BASE="http://127.0.0.1:%d/v1" % MOCK_PORT)
 appp = subprocess.Popen([sys.executable, os.path.join(APPDIR, "app.py")], env=env,
                         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

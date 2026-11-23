@@ -13,19 +13,56 @@ import json
 import os
 import re
 import threading
+import time
 
 INPUT_KINDS = ("staff", "registrations", "assignments", "reportAssignments", "reportRegistrations")
 _LOCK = threading.RLock()
+_NAMES = ("Webex Breakout Session Manager", "Webex Attendee Snapshot")   # current name, earlier name
+
+
+def _windows_documents():
+    """The Documents folder Explorer shows. On many Windows laptops it is moved to OneDrive
+    (e.g. C:\\Users\\me\\OneDrive - Company\\Documents), so ~\\Documents isn't it."""
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(1024)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:   # 5 = CSIDL_PERSONAL
+            return buf.value
+    except Exception:
+        pass
+    return None
+
+
+def _documents(home):
+    docs = os.path.join(home, "Documents")
+    if os.name == "nt":
+        real = _windows_documents()
+        # keep using ~\Documents if this app already keeps its events there
+        if real and os.path.isdir(real) and not any(os.path.isdir(os.path.join(docs, n, "Events")) for n in _NAMES):
+            return real
+    return docs
+
+
+def replace_file(src, dst):
+    """os.replace that tolerates Windows briefly holding a file: antivirus, the search indexer or
+    OneDrive often open a file right after it's written, and Windows can't replace an open file."""
+    for attempt in range(10):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if os.name != "nt" or attempt == 9:
+                raise
+            time.sleep(0.05 * (attempt + 1))
 
 
 def data_dir():
     d = os.environ.get("WXSNAP_DATA_DIR")
     if not d:
         home = os.path.expanduser("~")
-        docs = os.path.join(home, "Documents")
+        docs = _documents(home)
         base = docs if os.path.isdir(docs) else home
-        d = os.path.join(base, "Webex Breakout Session Manager")
-        old = os.path.join(base, "Webex Attendee Snapshot")      # the app's earlier name
+        d = os.path.join(base, _NAMES[0])
+        old = os.path.join(base, _NAMES[1])      # the app's earlier name
         if not os.path.exists(d) and os.path.isdir(os.path.join(old, "Events")):
             try:
                 os.rename(old, d)
@@ -94,7 +131,7 @@ class Event:
             tmp = _tmp(self.path("event.json"))
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self.data, f, indent=1, ensure_ascii=False)
-            os.replace(tmp, self.path("event.json"))
+            replace_file(tmp, self.path("event.json"))
 
     @property
     def name(self):
@@ -126,7 +163,7 @@ class Event:
             tmp = _tmp(self.path("inputs", fname))
             with open(tmp, "wb") as f:
                 f.write(data)
-            os.replace(tmp, self.path("inputs", fname))
+            replace_file(tmp, self.path("inputs", fname))
             if old and old["file"] != fname:
                 try:
                     os.remove(self.path("inputs", old["file"]))
@@ -168,7 +205,7 @@ class Event:
             tmp = _tmp(path)
             with open(tmp, "wb") as f:
                 f.write(data)
-            os.replace(tmp, path)
+            replace_file(tmp, path)
             return path
 
     def summary(self):

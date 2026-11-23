@@ -83,7 +83,7 @@ def wait_version(v, secs=30):
     return False
 
 home = os.path.join(tmp, "home"); os.makedirs(home)
-env = dict(os.environ, HOME=home, NO_BROWSER="1", PORT=str(APP_PORT), WXSNAP_UPDATE_API="http://127.0.0.1:%d" % GH_PORT,
+env = dict(os.environ, HOME=home, WXSNAP_DATA_DIR=os.path.join(home, "Webex Breakout Session Manager"), NO_BROWSER="1", PORT=str(APP_PORT), WXSNAP_UPDATE_API="http://127.0.0.1:%d" % GH_PORT,
            WXSNAP_UPDATE_REPO="test/app")
 env.pop("WXSNAP_NO_UPDATE_CHECK", None)
 appp = subprocess.Popen([sys.executable, os.path.join(APP, "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -120,6 +120,8 @@ try:
     check("go back to the previous version", st == 200 and r["version"] == "1.0.0" and wait_version("1.0.0"), r)
     check("files on disk are 1.0.0 again", open(os.path.join(APP, "VERSION")).read().strip() == "1.0.0")
 finally:
+    if os.name == "nt":   # on Windows each restart is a child process (no exec), so stop the whole tree
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(appp.pid)], capture_output=True)
     appp.terminate()
     try:
         appp.wait(5)

@@ -16,7 +16,7 @@ except Exception:   # start the misbehaving Webex mock for this run
     for _ in range(50):
         try: urllib.request.urlopen(MOCK + "/_stats", timeout=1); break
         except Exception: time.sleep(0.1)
-PY = "/usr/bin/python3"   # the Python a Mac ships with (3.9)
+PY = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else sys.executable   # the Python a Mac ships with (3.9)
 
 def post(port, path, body, timeout=200):
     req = urllib.request.Request("http://127.0.0.1:%d%s" % (port, path), data=json.dumps(body).encode(),
@@ -28,7 +28,7 @@ def post(port, path, body, timeout=200):
 def stats(): return json.loads(urllib.request.urlopen(MOCK + "/_stats").read())
 
 def start_app(port, base=MOCK + "/v1"):
-    env = dict(os.environ, HOME=os.path.join(SP, "home"), NO_BROWSER="1", WXSNAP_NO_UPDATE_CHECK="1", PORT=str(port), WEBEX_API_BASE=base)
+    env = dict(os.environ, HOME=os.path.join(SP, "home"), WXSNAP_DATA_DIR=os.path.join(SP, "home", "Webex Breakout Session Manager"), NO_BROWSER="1", WXSNAP_NO_UPDATE_CHECK="1", PORT=str(port), WEBEX_API_BASE=base)
     p = subprocess.Popen([PY, APP], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     for _ in range(200):
         try: urllib.request.urlopen("http://127.0.0.1:%d/" % port, timeout=1); return p
