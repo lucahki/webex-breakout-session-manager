@@ -4,6 +4,7 @@ import json
 
 import os
 import platform
+import socket
 import subprocess
 import sys
 import threading
@@ -237,6 +238,15 @@ def _restart_soon():
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 64
+
+    if os.name == "nt":
+        # On Windows, SO_REUSEADDR (Python's default here) lets a second copy of the app bind the
+        # same port as a running one. Ask for the port exclusively, so a second copy moves to the next port.
+        allow_reuse_address = False
+
+        def server_bind(self):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            super().server_bind()
 
 
 class Handler(BaseHTTPRequestHandler):

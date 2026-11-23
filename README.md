@@ -6,7 +6,7 @@ A small app for Webex meetings with breakout sessions. It runs on your own lapto
 - **During the meeting:** see who is actually there, get a step-by-step plan to rebalance the sessions before you start them, and check afterwards that everyone is in the right session.
 - **After the meeting:** an Excel report with everyone's join and leave times, including in each breakout session.
 
-Nothing needs to be installed except Python 3, which most Macs already have. Your Webex token is never saved to disk.
+Nothing needs to be installed except Python 3, which most Macs already have (on Windows, install it from python.org or the Microsoft Store). Your Webex token is never saved to disk.
 
 ## Getting started
 
@@ -14,7 +14,9 @@ Nothing needs to be installed except Python 3, which most Macs already have. You
 2. **Mac:** double-click **`Start (Mac).command`**.
    - If macOS says it "cannot be opened because it is from an unidentified developer", right-click the file, choose **Open**, then click **Open** again. You only do this once.
    - If macOS offers to install the "command line developer tools", accept, then double-click the file again.
-   - **Windows:** double-click **`Start (Windows).bat`**.
+   - **Windows:** first right-click the zip and choose **Extract All…** (the app doesn't run from inside the zip), then double-click **`Start (Windows).bat`** in the extracted folder.
+   - If Windows says "Windows protected your PC", click **More info**, then **Run anyway**. You only do this once.
+   - Windows doesn't come with Python: if the window says Python wasn't found, install Python 3 from <https://www.python.org/downloads/> or the Microsoft Store, then double-click the file again.
 3. A small window opens, and the app opens in your browser at `http://127.0.0.1:8765`. Keep the small window open while you use the app; close it to quit.
 4. **Connect:** go to <https://developer.webex.com/docs/getting-started>, sign in with your Webex account, copy your **Personal Access Token** and paste it into the app. The token lasts 12 hours, so get a new one each day. Use the token of the meeting's **host**.
 
@@ -28,7 +30,7 @@ Everything you do belongs to an **event** (for example "Team Workshop 2027"), sh
 
 `Documents → Webex Breakout Session Manager → Events → <event name>`
 
-It holds the files you uploaded and everything the app makes (Excel files and CSVs). Click **Files** to open it. Upload a file once and every tab uses it, even after you close and reopen the app. Use **New event** for the next event, and the list next to it to switch.
+It holds the files you uploaded and everything the app makes (Excel files and CSVs). Click **Files** to open it. (On Windows, if your Documents folder is in OneDrive, the folder is there too.) Upload a file once and every tab uses it, even after you close and reopen the app. Use **New event** for the next event, and the list next to it to switch.
 
 **Link the meeting.** Type the Webex meeting number (or paste the link) under the event name and click **Link meeting**. The app then finds the live meeting, the place to send the sessions, and the ended sessions for the report by itself.
 
@@ -135,7 +137,7 @@ The app is built so that it cannot flood Webex with requests:
 ## For developers
 
 - `app.py` starts the app. `core/` is the shared logic (Webex client with the safety limits, meetings, session planning, report, workbooks; standard library only, no global state, writes nothing to disk). `localapp/` is the local front end (web server, events, self-update). `web/` is the page (Momentum Design icons and Webex color tokens from the jsDelivr CDN, `--webex-snap-*` CSS variables, System/Light/Dark theme).
-- Tests: `python3 tests/run_all.py` (uses mock Webex and GitHub servers; no network).
+- Tests: `python3 tests/run_all.py` (on Windows: `py tests/run_all.py`; uses mock Webex and GitHub servers; no network).
 - Release: bump `VERSION`, add a section to `CHANGELOG.md`, commit, then `python3 tools/release.py publish`. Installed copies offer the update. `python3 tools/release.py build` only makes `dist/Webex-Breakout-Session-Manager.zip`, the file to send to colleagues.
 - Webex APIs: `GET /people/me`, `GET /meetings`, `GET /meetingParticipants`, `GET /meetings/{id}/breakoutSessions`, and `PUT /meetings/{id}/breakoutSessions` (preassignments, after confirmation).
 - A git checkout never updates itself (use `git pull`). `PORT=9000 python3 app.py` changes the port; `WXSNAP_DATA_DIR` changes where events are kept.

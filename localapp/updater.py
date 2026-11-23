@@ -134,7 +134,7 @@ def _copy_tree(files, src, dst):
         t = os.path.join(dst, *rel.split("/"))
         os.makedirs(os.path.dirname(t), exist_ok=True)
         shutil.copy2(s, t + ".part")
-        os.replace(t + ".part", t)
+        events.replace_file(t + ".part", t)
 
 
 def _extract(zip_path, dest):

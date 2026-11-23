@@ -36,7 +36,7 @@ CSV = "Preassigned session name,Email address\n" + "".join("Room A,a%d@x.example
 
 home = tempfile.mkdtemp()
 mockp = subprocess.Popen([sys.executable, os.path.join(HERE, "mock_webex.py"), str(MOCK_PORT)], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
-env = dict(os.environ, HOME=home, NO_BROWSER="1", PORT=str(APP_PORT), WXSNAP_NO_UPDATE_CHECK="1", WEBEX_API_BASE=MOCK)
+env = dict(os.environ, HOME=home, WXSNAP_DATA_DIR=os.path.join(home, "Webex Breakout Session Manager"), NO_BROWSER="1", PORT=str(APP_PORT), WXSNAP_NO_UPDATE_CHECK="1", WEBEX_API_BASE=MOCK)
 appp = subprocess.Popen([sys.executable, os.path.join(APPDIR, "app.py")], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
 try:
     for _ in range(100):

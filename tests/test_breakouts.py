@@ -470,6 +470,7 @@ check("app: the links chosen on the page are used (Track 3 sent to Negotiate her
 z = _zf.ZipFile(res_f["file"])
 names_x = z.read("xl/workbook.xml").decode()
 sheet5 = z.read("xl/worksheets/sheet5.xml").decode()
+z.close()   # Windows can't replace a file that is still open (the next plan may get the same name)
 check("app: 'Not preassigned' sheet shows where each was placed and why the rest weren't",
       "Not preassigned" in names_x and "Placed in " in sheet5 and "Stays in the main session" in sheet5 and "How / why" in sheet5)
 res_nf = app.build_breakout_plan(settings=dict(gset, fallback=None))
