@@ -1,11 +1,11 @@
 """Mock of the Webex REST endpoints the app uses, for local testing."""
-import json, sys, urllib.parse
+import datetime, json, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 9999
 BASE = "http://127.0.0.1:%d/v1" % PORT
 LOG = []
-STATE = {"throttled": False, "phase": 1, "pre": [], "puts": []}
+STATE = {"throttled": False, "phase": 1, "pre": [], "puts": [], "wpre": [], "wputs": [], "regCalls": []}
 
 # ---- "Flow Workshop" (meeting 321654987): before / during / check-rooms flow ----
 FLOW_SERIES = {"id": "seriesF", "meetingType": "meetingSeries", "title": "Flow Workshop", "meetingNumber": "321654987",
@@ -13,6 +13,35 @@ FLOW_SERIES = {"id": "seriesF", "meetingType": "meetingSeries", "title": "Flow W
 FLOW_LIVE = {"id": "instF_I_1", "title": "Flow Workshop", "meetingNumber": "321654987", "meetingType": "meeting",
              "state": "inProgress", "start": "2026-12-01T09:00:00Z"}
 FLOW_ROOMS = [{"id": "L1", "name": "Room A"}, {"id": "L2", "name": "Room B"}]
+
+# ---- webinars: "Sample Webinar" (888777666) takes preassignments; "Big Webcast" (888777000) uses webcast view ----
+WEBINAR = dict(FLOW_SERIES, id="webinarW", title="Sample Webinar", meetingNumber="888777666", scheduledType="webinar")
+WEBCAST = dict(FLOW_SERIES, id="webinarX", title="Big Webcast", meetingNumber="888777000", scheduledType="webinar",
+               enabledWebcastView=True)
+BY_ID = {"seriesF": FLOW_SERIES, "webinarW": WEBINAR, "webinarX": WEBCAST}
+
+# ---- registrations of the Flow Workshop series: 130 in two days (more than one page), a few older ones ----
+TRACKS = ["Negotiate the Deal", "Present and Sell Customer Value", "Activate and Deliver Services"]
+FORM = {"customizedQuestions": [
+    {"id": 11, "question": "Company size", "type": "singleLineTextBox"},
+    {"id": 12, "question": "Which track would you like to join?", "type": "dropdownList",
+     "options": [{"id": 100 + i, "value": t} for i, t in enumerate(TRACKS)]}]}
+_NOW = datetime.datetime.now(datetime.timezone.utc)
+
+def _reg(i, when, status="approved", by_option=False):
+    t = TRACKS[i % 3]
+    ans = {"optionId": 100 + i % 3} if by_option else {"optionId": 100 + i % 3, "answer": t}
+    return {"id": "r%03d" % i, "status": status, "firstName": "Reg", "lastName": "Person %03d" % i,
+            "email": "reg%03d@example.org" % i, "registrationTime": when.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "customizedQuestions": [{"questionId": 11, "answers": [{"answer": "=1+1"}]},
+                                    {"questionId": 12, "answers": [ans]}]}
+
+REGISTRANTS = ([_reg(i, _NOW - datetime.timedelta(minutes=20 * i + 5), by_option=(i % 10 == 0)) for i in range(130)]
+               + [_reg(200, _NOW - datetime.timedelta(days=200)), _reg(201, _NOW - datetime.timedelta(days=3), "pending"),
+                  _reg(202, _NOW - datetime.timedelta(days=4), "rejected")])
+
+def _iso(s):
+    return datetime.datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
 
 def flow_people():
     p = lambda e, st="joined", bo=None: dict({"id": "f_" + e, "email": e + "@x.example", "displayName": e.upper(), "state": st},
@@ -109,15 +138,39 @@ class H(BaseHTTPRequestHandler):
         if u.path == "/v1/_phase":
             STATE["phase"] = int(q.get("n", 1)); return self.send(200, {"phase": STATE["phase"]})
         if u.path == "/v1/_puts":
-            return self.send(200, {"puts": STATE["puts"]})
+            return self.send(200, {"puts": STATE["puts"], "wputs": STATE["wputs"]})
+        if u.path == "/v1/_regcalls":
+            return self.send(200, {"calls": STATE["regCalls"]})
         if self.headers.get("Authorization") != "Bearer good":
             return self.send(401, {"message": "The request requires a valid access token set in the Authorization request header."})
         if u.path == "/v1/people/me":
             return self.send(200, {"displayName": "Test Host", "emails": ["host@example.org"]})
+        if u.path.startswith("/v1/meetings/") and u.path.endswith("/registration"):
+            mid = urllib.parse.unquote(u.path.split("/")[3])
+            if mid == "seriesF":
+                return self.send(200, FORM)
+            return self.send(404, {"message": "Registration is not enabled"})
+        if u.path.startswith("/v1/meetings/") and u.path.endswith("/registrants"):
+            mid = urllib.parse.unquote(u.path.split("/")[3])
+            STATE["regCalls"].append(dict(q))
+            if mid != "seriesF":
+                return self.send(404, {"message": "Meeting not found"})
+            a, b = _iso(q["registrationTimeFrom"]), _iso(q["registrationTimeTo"])
+            if not (datetime.timedelta(0) < b - a <= datetime.timedelta(days=90)):
+                return self.send(400, {"message": "The interval must be within 90 days"})
+            hits = [r for r in REGISTRANTS if a <= _iso(r["registrationTime"]) < b]
+            return self.send(200, {"items": hits[:min(100, int(q.get("max", 10)))]})     # no paging, like the docs
+        if u.path.startswith("/v1/meetings/") and u.path.count("/") == 3:
+            mid = urllib.parse.unquote(u.path.split("/")[3])
+            if mid in BY_ID:
+                return self.send(200, BY_ID[mid])
+            return self.send(404, {"message": "Meeting not found"})
         if u.path.startswith("/v1/meetings/") and u.path.endswith("/breakoutSessions"):
             mid = urllib.parse.unquote(u.path.split("/")[3])
             if mid == "seriesF":
                 return self.send(200, {"items": STATE["pre"]})
+            if mid == "webinarW":
+                return self.send(200, {"items": STATE["wpre"]})
             if mid == "instF_I_1":
                 return self.send(200, {"items": FLOW_ROOMS})
             if mid == "endE_I_1":
@@ -125,8 +178,9 @@ class H(BaseHTTPRequestHandler):
             return self.send(404, {"message": "Meeting not found"})
         if u.path == "/v1/meetings":
             if q.get("meetingNumber") == "888777666":
-                return self.send(200, {"items": [dict(FLOW_SERIES, id="webinarW", title="Sample Webinar", meetingNumber="888777666",
-                                                      scheduledType="webinar")]})
+                return self.send(200, {"items": [WEBINAR]})
+            if q.get("meetingNumber") == "888777000":
+                return self.send(200, {"items": [WEBCAST]})
             if q.get("meetingNumber") == "321654987":
                 return self.send(200, {"items": [FLOW_SERIES]})
             if q.get("meetingSeriesId") == "seriesF" and q.get("state") == "inProgress":
@@ -187,6 +241,11 @@ class H(BaseHTTPRequestHandler):
             STATE["pre"] = [{"id": "p%d" % i, "name": x["name"], "invitees": x.get("invitees", [])}
                             for i, x in enumerate(body.get("items", []))]
             return self.send(200, {"items": STATE["pre"]})
+        if u.path == "/v1/meetings/webinarW/breakoutSessions":
+            STATE["wputs"].append(body)
+            STATE["wpre"] = [{"id": "w%d" % i, "name": x["name"], "invitees": x.get("invitees", [])}
+                             for i, x in enumerate(body.get("items", []))]
+            return self.send(200, {"items": STATE["wpre"]})
         self.send(404, {"message": "nope"})
 
 if __name__ == "__main__":

@@ -98,8 +98,11 @@
       <p class="hint top" id="regHelp"></p>
       <div class="drop">
         <input type="file" id="regFile" accept=".csv,.xlsx" aria-label="Registration file">
+        <span class="names">or</span>
+        <button class="btn small" id="regWebex" type="button"><i class="icon icon-download-regular" aria-hidden="true"></i>Load from Webex</button>
         <button class="btn ghost small" id="regRemove" type="button" hidden><i class="icon icon-delete-regular" aria-hidden="true"></i>Remove</button>
       </div>
+      <p class="hint" id="regWebexNeeds"></p>
       <div id="regInfo"></div>
       <div id="mB"></div>
     </section>
@@ -147,6 +150,7 @@
 
   <!-- ===================== DURING ===================== -->
   <div id="p-during" role="tabpanel" aria-labelledby="t-during" hidden>
+    <section class="card" id="duringWebinar" hidden></section>
     <section class="card" id="c1">
       <div class="step"><span class="num" id="n1">1</span><h2>Find the live meeting</h2></div>
       <div class="row">

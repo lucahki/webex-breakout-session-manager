@@ -90,6 +90,7 @@ def _webex_routes():
         "/api/check-rooms": (lambda w, t, r: w.check_rooms(t, _need_meeting(r)), None),
         "/api/push/preview": (lambda w, t, r: w.push_preview(t), None),
         "/api/push/send": (lambda w, t, r: w.push(t, r.get("meetingId") or "", bool(r.get("sendEmail"))), None),
+        "/api/registrations/webex": (lambda w, t, r: w.registrations_from_webex(t), None),
         "/api/ended/list": (lambda w, t, r: {"meetings": meetings.list_ended_meetings(w.client, t)}, None),
         "/api/ended/find": (lambda w, t, r: {"meetings": meetings.find_ended_meetings(
             w.client, t, r.get("query") or (w.ev.data.get("meeting") or {}).get("query"))}, None),

@@ -1,6 +1,6 @@
 # Webex Breakout Session Manager
 
-A small app for Webex meetings with breakout sessions. It runs on your own laptop and opens in your browser.
+A small app for Webex meetings and webinars with breakout sessions. It runs on your own laptop and opens in your browser.
 
 - **Before the meeting:** turn a sessions sheet and the registration export into breakout session assignments, then send them to Webex (or import the CSV yourself).
 - **During the meeting:** see who is actually there, get a step-by-step plan to rebalance the sessions before you start them, and check afterwards that everyone is in the right session.
@@ -32,7 +32,7 @@ Everything you do belongs to an **event** (for example "Team Workshop 2027"), sh
 
 It holds the files you uploaded and everything the app makes (Excel files and CSVs). Click **Files** to open it. (On Windows, if your Documents folder is in OneDrive, the folder is there too.) Upload a file once and every tab uses it, even after you close and reopen the app. Use **New event** for the next event, and the list next to it to switch.
 
-**Link the meeting.** Type the Webex meeting number (or paste the link) under the event name and click **Link meeting**. The app then finds the live meeting, the place to send the sessions, and the ended sessions for the report by itself.
+**Link the meeting.** Type the Webex meeting or webinar number (or paste the link) under the event name and click **Link meeting**. The app then finds the live meeting, the place to send the sessions, the registrations, and the ended sessions for the report by itself. It recognizes a webinar by itself (see [Webinars](#webinars)).
 
 ## Before the meeting
 
@@ -51,7 +51,11 @@ Each person can be in one session only. The app lists every row that needs fixin
 
 **Numbered sessions:** if a track has only one session, its name is a pattern: "Session" becomes Session 1, Session 2, …; "Session 5" becomes Session 5, Session 6, … The app creates as many as needed (about 10 attendees per session unless you set a minimum or maximum).
 
-**2. Registrations.** Upload the registration export (.csv or .xlsx). It needs a **name** and an **email** column, and, if the sessions have tracks, each person's **preferred track**. Small differences are accepted (upper/lower case, extra spaces, "&" for "and"). The app shows how many chose each track and which values it couldn't match. The same file is used during the meeting (to place people who weren't preassigned) and after it (who didn't join).
+**2. Registrations.** Either upload the registration export (.csv or .xlsx), or click **Load from Webex** to get the registrations of the linked meeting or webinar straight from Webex.
+- An uploaded file needs a **name** and an **email** column, and, if the sessions have tracks, each person's **preferred track**.
+- **Load from Webex** reads the registrations of the past year, with the answers to the registration questions. If the sessions have tracks, one registration question must have the track names as answers (a drop-down list works best); the app finds it by itself. Only **approved** registrations are used: the app says how many are pending approval or rejected. Click it again for people who registered since. The registrations are saved in the event as `Webex registrations - <date>.xlsx`.
+
+Small differences in the track are accepted (upper/lower case, extra spaces, "&" for "and"). The app shows how many chose each track and which values it couldn't match. The same registrations are used during the meeting (to place people who weren't preassigned) and after it (who didn't join).
 
 **3. Create the session assignments.**
 - **Leave out registrants at …** (on by default, filled in with your own email domain when you connect, e.g. your company's). Session staff are always included.
@@ -63,7 +67,7 @@ Each person can be in one session only. The app lists every row that needs fixin
 - **I'll import the CSV in Webex myself:** on your Webex site, open the meeting → **Edit** → **Advanced settings → Scheduling options** → **Enable breakout sessions** → **Preassign breakout sessions** → **Import from CSV**, then **Create** and **Save**.
 - **Send them to Webex for me:** click **Check the meeting in Webex**. The app shows the meeting and the breakout sessions it has now. Choose whether Webex should email the host and invitees, then **Send** and confirm. The app reads the sessions back from Webex to check they match. This only works before the meeting starts, and not for Personal Room meetings.
 
-Either way, everyone in the CSV is invited to the meeting.
+Either way, everyone in the CSV is invited to the meeting. For a webinar, see [Webinars](#webinars).
 
 ## During the meeting
 
@@ -102,11 +106,20 @@ Either way, everyone in the CSV is invited to the meeting.
 
 Minutes count overlapping connections once (e.g. the Webex app plus a phone for audio). Times are in this laptop's time zone. Only the host's token works.
 
+## Webinars
+
+The app works with Webex Webinars too (tested with a real webinar in November 2026). What's different:
+
+- **Before the webinar: the same as for a meeting.** Registrations from Webex, session assignments, and sending them to Webex all work. Preassigned attendees stay attendees. (Webex's documentation says they become panelists; in the test they didn't.)
+- **Preassignment is the only way to place people.** When the breakout sessions start, preassigned attendees are sent to their session. But in a webinar the host can't move anyone between sessions or place someone who wasn't preassigned. To let people who weren't preassigned join a session, turn on **Let anyone join all sessions** when you start the breakout sessions; preassigned people can then switch sessions too.
+- **During the webinar: the live tools are off.** While a webinar runs, Webex doesn't give the app the list of who is in it (not even the host), so the "During the meeting" tab explains this instead of showing the snapshot, action plan and session check.
+- **After the webinar: the attendance report works**, with everyone's times and the breakout sessions each person joined. This is the only way to see who went where: during a webinar, the host only sees who is in a session by joining it.
+- **Webcast view** (for very large webinars) doesn't support breakout sessions. The app recognizes it and won't send preassignments.
+
 ## Good to know
 
 - **Only the meeting host can do this.** Webex lets only the host (or a Webex admin) read the attendee list and set breakout sessions.
 - **Who is counted.** Snapshots include people in the **joined** state in the main meeting; people in the lobby, or who left, are not included.
-- **Webex Meetings only (for now).** Webinar support is planned. If you link a webinar, the app says so and won't send preassignments to it: in a webinar, Webex turns preassigned attendees into panelists, and while it runs it only lists panelists and attendees who were unmuted. The attendance report after a webinar works.
 - **Personal Room meetings** can only be picked from **Show my live meetings**, and Webex can't preassign their breakout sessions.
 - **Theme:** System / Light / Dark, top right.
 
@@ -139,7 +152,7 @@ The app is built so that it cannot flood Webex with requests:
 - `app.py` starts the app. `core/` is the shared logic (Webex client with the safety limits, meetings, session planning, report, workbooks; standard library only, no global state, writes nothing to disk). `localapp/` is the local front end (web server, events, self-update). `web/` is the page (Momentum Design icons and Webex color tokens from the jsDelivr CDN, `--webex-snap-*` CSS variables, System/Light/Dark theme).
 - Tests: `python3 tests/run_all.py` (on Windows: `py tests/run_all.py`; uses mock Webex and GitHub servers; no network).
 - Release: bump `VERSION`, add a section to `CHANGELOG.md`, commit, then `python3 tools/release.py publish`. Installed copies offer the update. `python3 tools/release.py build` only makes `dist/Webex-Breakout-Session-Manager.zip`, the file to send to colleagues.
-- Webex APIs: `GET /people/me`, `GET /meetings`, `GET /meetingParticipants`, `GET /meetings/{id}/breakoutSessions`, and `PUT /meetings/{id}/breakoutSessions` (preassignments, after confirmation).
+- Webex APIs: `GET /people/me`, `GET /meetings`, `GET /meetings/{id}`, `GET /meetingParticipants`, `GET /meetings/{id}/breakoutSessions`, `GET /meetings/{seriesId}/registration` and `GET /meetings/{seriesId}/registrants` (registrations), and `PUT /meetings/{id}/breakoutSessions` (preassignments, after confirmation).
 - A git checkout never updates itself (use `git pull`). `PORT=9000 python3 app.py` changes the port; `WXSNAP_DATA_DIR` changes where events are kept.
 
 ## License

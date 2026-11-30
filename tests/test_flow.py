@@ -155,13 +155,67 @@ try:
     st, r = post("/api/open", {"file": os.path.join(os.path.dirname(s0["event"]["folder"]), "flow workshop 2027", "x.xlsx")})
     check("rename back; the event keeps its folder", st in (200, 400) and os.path.isdir(s0["event"]["folder"]))
 
-    # ---- webinars aren't supported in 2.0: sending preassignments is refused ----
+    # ---- webinars: preassignments like a meeting (a real webinar kept them attendees); live tools are off ----
     st, s1 = post("/api/events/create", {"name": "A webinar"})
     st, r = post("/api/meeting/link", {"query": "888777666"})
-    check("a webinar can be linked (for the report) and is recognized", st == 200 and r["meeting"]["scheduledType"] == "webinar", r)
+    check("a webinar can be linked and is recognized", st == 200 and r["meeting"]["scheduledType"] == "webinar"
+          and r["meeting"]["webcastView"] is False, r)
     post("/api/assignments", {"upload": up("rooms.csv", CSV)})
+    st, p = post("/api/push/preview")
+    check("webinar preview: allowed and flagged as a webinar", st == 200 and p["webinar"] is True and p["people"] == 12, p)
+    st, r = post("/api/push/send", {"meetingId": "webinarW", "sendEmail": False})
+    check("...sent and read back, with the same confirmation as a meeting", st == 200 and r["webinar"] is True
+          and r["readBack"] == 2 and not r["problems"] and len(mock("/_puts")["wputs"]) == 1, r)
+    st, r = post("/api/push/send", {"meetingId": "seriesF", "sendEmail": False})
+    check("a meeting is still sent as before (Webex is asked what it is)", st == 200 and r["webinar"] is False, r)
+    webinar_live = {"id": "webinarW_I_1", "title": "Sample Webinar", "scheduledType": "webinar"}
+    time.sleep(10.3)
+    st, r = post("/api/snapshot", {"meeting": webinar_live})
+    check("live tools refuse a webinar: snapshot", st == 400 and "webinar" in r["error"], r)
+    st, r = post("/api/plan", {"meeting": webinar_live})
+    check("...action plan", st == 400 and "webinar" in r["error"], r)
+    st, r = post("/api/check-rooms", {"meeting": webinar_live})
+    check("...session check", st == 400 and "webinar" in r["error"], r)
+    st, r = post("/api/meeting/unlink")
+    st, r = post("/api/meeting/link", {"query": "888777000"})
+    check("a webinar in webcast view is recognized", st == 200 and r["meeting"]["webcastView"] is True, r)
     st, r = post("/api/push/preview")
-    check("...but sending preassignments to a webinar is refused", st == 400 and "Webinar" in r["error"], r)
+    check("...preassignments are refused (no breakout sessions in webcast view)", st == 400 and "webcast" in r["error"], r)
+    st, r = post("/api/push/send", {"meetingId": "webinarX", "sendEmail": False})
+    check("...also when sent directly", st == 400 and "webcast" in r["error"], r)
+    st, r = post("/api/registrations/webex")
+    check("registrations from a webinar without a registration form: a clear message", st == 400
+          and "registration form" in r["error"], r)
+
+    # ---- registrations straight from Webex ----
+    st, s1 = post("/api/events/create", {"name": "Webex registrations"})
+    st, r = post("/api/registrations/webex")
+    check("loading registrations needs a linked meeting", st == 400 and "Link the event" in r["error"], r)
+    post("/api/meeting/link", {"query": "321654987"})
+    st, r = post("/api/registrations/webex", token="bad")
+    check("...and a valid token", st == 400 and "token" in r["error"], r)
+    st, r = post("/api/registrations/webex")
+    calls = mock("/_regcalls")["calls"]
+    check("without a sessions sheet: the approved registrations are loaded (pending, rejected left out)",
+          st == 200 and r["people"] == 131 and r["webex"]["approved"] == 131 and r["webex"]["pending"] == 1
+          and r["webex"]["rejected"] == 1 and r["source"].startswith("Webex registrations"), r)
+    check("...in 90-day windows, splitting a window that came back full (%d requests)" % len(calls),
+          len(calls) > 5 and len(calls) <= 40 and all(c.get("registrationTimeFrom") and c.get("max") == "100" for c in calls))
+    with open(os.path.join(HERE, "fixtures", "sessions-and-staff-sample.csv"), encoding="utf-8-sig") as f:
+        post("/api/staff", {"upload": up("sessions.csv", f.read())})
+    st, r = post("/api/registrations")
+    check("with a sessions sheet: the track question is found as the Track column",
+          st == 200 and r["columns"]["track"] == "Which track would you like to join?" and not r["unknownTracks"]
+          and sum(t["count"] for t in r["byTrack"]) == 131, r)
+    check("...answers given only as an option id are turned into the option's text",
+          not r["unknownTracks"] and r["rows"] == 131, r.get("unknownTracks"))
+    st, r = post("/api/prepare", {"options": {"excludeDomain": False}})
+    check("...and the session assignments can be created from them", st == 200 and r["rooms"] > 0, r.get("error"))
+    st, s2 = post("/api/state")
+    check("...the registrations are saved in the event as an Excel file",
+          s2["event"]["files"]["registrations"]["name"].endswith(".xlsx"))
+    st, r = post("/api/registrations", {"upload": up("regs.csv", "Name,Email,Track\nA B,ab@example.org,Negotiate the Deal\n")})
+    check("uploading a file instead replaces them (and no longer says 'from Webex')", st == 200 and r["rows"] == 1 and not r["webex"], r)
     post("/api/events/open", {"id": "Flow Workshop 2027"})
 
     # ---- switching events keeps files apart ----

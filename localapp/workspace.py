@@ -5,7 +5,7 @@ import datetime as _dt
 import re
 import time
 
-from core import breakouts, meetings, report, roomcheck, workbooks
+from core import breakouts, meetings, registrants, report, roomcheck, workbooks
 from core.webex import WebexError, PAGE_PAUSE
 from core.xlsx import build_xlsx
 
@@ -141,20 +141,59 @@ class Workspace:
             except breakouts.PlanError as e:
                 raise plan_error(e)
             self.ev.set_input("registrations", data, name)
-        data, name, _ = self.ev.input("registrations")
+        data, name, finfo = self.ev.input("registrations")
         if data is None:
             return {"loaded": False, "staffLoaded": bool(self.staff())}
+        webex = self.ev.data.get("registrationsWebex") if (finfo or {}).get("note") == "webex" else None
+        webex = webex if isinstance(webex, dict) else None
         try:
             info, st = self.regs()
         except WebexError as e:
-            return {"loaded": True, "source": name, "staffLoaded": True, "error": str(e)}
+            return {"loaded": True, "source": name, "staffLoaded": True, "error": str(e), "webex": webex}
         if info is None:   # no rooms sheet: still usable during and after the meeting
             people = len(breakouts.parse_people(breakouts.read_table(data, name)))
-            return {"loaded": True, "source": name, "staffLoaded": False, "people": people}
-        return {"loaded": True, "source": name, "staffLoaded": True, "rows": len(info["regs"]), "columns": info["columns"],
+            return {"loaded": True, "source": name, "staffLoaded": False, "people": people, "webex": webex}
+        return {"loaded": True, "source": name, "webex": webex, "staffLoaded": True, "rows": len(info["regs"]), "columns": info["columns"],
                 "byTrack": [{"track": t, "count": info["byTrack"].get(t, 0)} for t in (st["tracks"] or [""])],
                 "unknownTracks": sorted(info["unknownTracks"].items(), key=lambda kv: -kv[1]),
                 "noEmail": info["noEmail"], "hasTracks": bool(st["tracks"])}
+
+    def registrations_from_webex(self, token):
+        """Load the registrations of the linked meeting or webinar from Webex, instead of an uploaded export."""
+        q = (self.ev.data.get("meeting") or {}).get("query")
+        if not q:
+            raise WebexError("Link the event to its Webex meeting first (at the top of the page).")
+        m = meetings.lookup_meeting(self.client, token, q)
+        time.sleep(PAGE_PAUSE)
+        fetched = registrants.fetch_registrants(self.client, token, m["seriesId"])
+        table = registrants.registrants_table(fetched)
+        counts, what = table["counts"], "webinar" if meetings.is_webinar(m) else "meeting"
+        if len(table["rows"]) < 2:
+            left = counts["pending"] + counts["rejected"]
+            raise WebexError("Webex has no approved registrations for this %s%s." % (
+                what, " (%d pending or rejected: approve them in Webex first)" % left if left else ""))
+        data = build_xlsx([("Registrations", table["rows"], [16, 18, 32, 10, 22] + [30] * len(table["questions"]), {})])
+        name = "Webex registrations - %s.xlsx" % stamp()
+        st = self.staff()
+        try:
+            rows = breakouts.read_table(data, name)
+            if st:
+                breakouts.parse_registrations(rows, st["tracks"])
+            else:
+                breakouts.parse_people(rows)
+        except breakouts.PlanError as e:
+            if st and st["tracks"] and "match" in str(e):
+                qs = ", ".join("\u201c%s\u201d" % t for t in table["questions"]) or "none"
+                raise WebexError("The sessions in step 1 have tracks, but no registration question in Webex has the "
+                                 "track names as answers (questions found: %s). Add a question whose answers are: %s; "
+                                 "or upload a registration file with a track column." % (qs, "; ".join(st["tracks"])))
+            raise plan_error(e)
+        self.ev.set_input("registrations", data, name, note="webex")
+        self.ev.data["registrationsWebex"] = {"at": workbooks.fmt_time(_dt.datetime.now().astimezone()),
+                                              "title": m["title"], "what": what, "approved": counts["approved"],
+                                              "pending": counts["pending"], "rejected": counts["rejected"]}
+        self.ev.save()
+        return self.registrations_info()
 
     # ---- C: create the room assignments --------------------------------------
     def prepare(self, opts):
@@ -220,6 +259,7 @@ class Workspace:
         sessions, name = self._sessions_from_csv()
         target = meetings.preassignment_target(self.client, token, q)
         return {"meeting": target["meeting"], "current": target["current"], "csvName": name,
+                "webinar": target["webinar"],
                 "rooms": len(sessions), "people": sum(len(s["invitees"]) for s in sessions)}
 
     def push(self, token, meeting_id, send_email):
@@ -227,7 +267,7 @@ class Workspace:
         res = meetings.push_preassignments(self.client, token, meeting_id, sessions, send_email)
         self.ev.data["pushed"] = {"at": workbooks.fmt_time(_dt.datetime.now().astimezone()), "meetingId": meeting_id,
                                   "rooms": res["sent"], "people": res["people"], "sendEmail": bool(send_email),
-                                  "csvName": name, "problems": res["problems"]}
+                                  "csvName": name, "problems": res["problems"], "webinar": res["webinar"]}
         self.ev.save()
         return res
 
@@ -247,7 +287,7 @@ class Workspace:
         m = meetings.lookup_meeting(self.client, token, query)
         self.ev.data["meeting"] = {"query": query.strip(), "title": m["title"], "meetingNumber": m["meetingNumber"],
                                    "id": m["id"], "meetingType": m["meetingType"], "start": m["start"],
-                                   "scheduledType": m["scheduledType"]}
+                                   "scheduledType": m["scheduledType"], "webcastView": m["webcastView"]}
         self.ev.save()
         return self.ev.data["meeting"]
 
@@ -265,6 +305,7 @@ class Workspace:
         return m
 
     def _take_snapshot(self, token, meeting, include_breakout):
+        meetings.refuse_live_webinar(meeting)
         snap = meetings.snapshot(self.client, token, meeting, include_breakout)
         self.client._cooldowns["snapshot"] = snap["takenMono"] = time.monotonic()
         path = self._save("Webex attendees - %s - %s.xlsx" % (meeting.get("title", "meeting"),
@@ -475,6 +516,7 @@ class Workspace:
     def check_rooms(self, token, meeting):
         if not meeting or not meeting.get("id"):
             raise WebexError("Find the live meeting first.")
+        meetings.refuse_live_webinar(meeting)
         expected, basis = self._expected_rooms()
         sessions = meetings.breakout_sessions(self.client, token, meeting["id"])
         import time as _t

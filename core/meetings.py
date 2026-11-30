@@ -31,8 +31,21 @@ def meeting_summary(m, how=""):
         "hostEmail": m.get("hostEmail") or "",
         "scheduledType": m.get("scheduledType") or "",
         "webLink": m.get("webLink") or "",
+        "seriesId": series_id_of(m) or "",
+        "webcastView": m.get("enabledWebcastView") is True,
         "how": how,
     }
+
+
+def series_id_of(m):
+    """The meeting series a meeting object belongs to (registrations live there), or None."""
+    if not m:
+        return None
+    return m.get("meetingSeriesId") or (m.get("id") if m.get("meetingType") == "meetingSeries" else None)
+
+
+def is_webinar(m):
+    return (m or {}).get("scheduledType") == "webinar"
 
 
 def digits(s):
@@ -108,7 +121,7 @@ def resolve_live_meeting(client, token, query):
         except WebexError as e:
             reraise_if_serious(e)
 
-    series_id = m.get("meetingSeriesId") or (m.get("id") if m.get("meetingType") == "meetingSeries" else None)
+    series_id = series_id_of(m)
     if series_id and m.get("scheduledType") != "personalRoomMeeting":
         try:
             inst, _ = client.get(token, "/meetings", {"meetingSeriesId": series_id, "meetingType": "meeting",
@@ -207,7 +220,7 @@ def find_ended_meetings(client, token, query):
         return [meeting_summary(m, "ended")]
     if m and not number:
         number = digits(m.get("meetingNumber"))
-    series_id = (m.get("meetingSeriesId") or (m.get("id") if m.get("meetingType") == "meetingSeries" else None)) if m else None
+    series_id = series_id_of(m)
     if series_id and m.get("scheduledType") != "personalRoomMeeting":
         params = dict(_ended_params(SERIES_DAYS), meetingSeriesId=series_id)
         try:
@@ -237,34 +250,61 @@ def breakout_sessions(client, token, meeting_id):
     return data.get("items") or []
 
 
-def preassignment_target(client, token, query):
-    """The scheduled meeting whose breakout sessions can be set, plus what it has now."""
-    m = lookup_meeting(client, token, query)
-    if m["scheduledType"] == "webinar":
-        raise WebexError("This is a Webex Webinar. This version is made for Webex Meetings: in a webinar, Webex "
-                         "turns preassigned attendees into panelists, so the app doesn't send preassignments to webinars.")
+WEBINAR_LIVE = ("This is a Webex webinar. While a webinar runs, Webex doesn't give this app the list of who is in it "
+                "(not even the host), and the host can't move attendees between breakout sessions, so the snapshot, "
+                "action plan and session check only work for meetings. The attendance report after the webinar works.")
+
+
+def refuse_live_webinar(m):
+    """The live tools can't work for a webinar (tested with a real webinar, November 2026)."""
+    if is_webinar(m):
+        raise WebexError(WEBINAR_LIVE)
+
+
+def get_meeting(client, token, meeting_id):
+    data, _ = client.get(token, "/meetings/%s" % urllib.parse.quote(meeting_id or "", safe=""))
+    return meeting_summary(data, "scheduled")
+
+
+def preassign_problem(m):
+    """Why Webex can't take preassignments for this meeting (a message), or None."""
+    what = "webinar" if is_webinar(m) else "meeting"
     if m["scheduledType"] == "personalRoomMeeting":
-        raise WebexError("Webex can't preassign breakout sessions for a Personal Room meeting. "
-                         "Use a scheduled meeting, or import the CSV by hand.")
+        return ("Webex can't preassign breakout sessions for a Personal Room meeting. "
+                "Use a scheduled meeting, or import the CSV by hand.")
+    if is_webinar(m) and m.get("webcastView"):
+        return ("This webinar uses webcast view, and Webex doesn't support breakout sessions in webcast view. "
+                "Turn webcast view off in the webinar's settings in Webex, then check again.")
     if m["state"] in ("inProgress", "ended") and m["meetingType"] == "meeting":
-        raise WebexError("This meeting has already started, and Webex only accepts preassignments "
-                         "before the meeting starts.")
+        return ("This %s has already started, and Webex only accepts preassignments before the %s starts."
+                % (what, what))
     if m["state"] == "inProgress":
-        raise WebexError("This meeting is running right now. Webex only accepts preassignments before "
-                         "the meeting starts.")
+        return ("This %s is running right now. Webex only accepts preassignments before the %s starts."
+                % (what, what))
+    return None
+
+
+def preassignment_target(client, token, query):
+    """The scheduled meeting or webinar whose breakout sessions can be set, plus what it has now."""
+    m = lookup_meeting(client, token, query)
+    problem = preassign_problem(m)
+    if problem:
+        raise WebexError(problem)
     time.sleep(PAGE_PAUSE)
     try:
         current = breakout_sessions(client, token, m["id"])
     except WebexError as e:
         reraise_if_serious(e)
         current = []
-    return {"meeting": m, "current": [{"name": s.get("name") or "", "invitees": len(s.get("invitees") or [])}
-                                      for s in current]}
+    return {"meeting": m, "webinar": is_webinar(m),
+            "current": [{"name": s.get("name") or "", "invitees": len(s.get("invitees") or [])} for s in current]}
 
 
 def push_preassignments(client, token, meeting_id, sessions, send_email):
-    """Set the meeting's breakout sessions. sessions: [{"name", "invitees": [emails]}].
-    Then read them back and compare. Returns {"sent", "readBack", "problems"}."""
+    """Set the breakout sessions of a meeting or webinar. sessions: [{"name", "invitees": [emails]}].
+    Looks the meeting up first (no Personal Room, webcast view or started meeting), then reads the
+    sessions back and compares. In a real webinar, preassigned attendees stayed attendees (Webex's
+    docs say they become panelists). Returns {"sent", "people", "readBack", "problems", "webinar"}."""
     if not sessions:
         raise WebexError("There are no sessions to send.")
     if len(sessions) > MAX_SESSIONS:
@@ -283,6 +323,11 @@ def push_preassignments(client, token, meeting_id, sessions, send_email):
                 raise WebexError("%s is in two sessions (%s and %s); Webex allows one session per person."
                                  % (e, seen[k], s["name"]))
             seen[k] = s["name"]
+    m = get_meeting(client, token, meeting_id)
+    problem = preassign_problem(m)
+    if problem:
+        raise WebexError(problem)
+    time.sleep(PAGE_PAUSE)
     body = {"sendEmail": bool(send_email),
             "items": [{"name": s["name"], "invitees": list(s["invitees"])} for s in sessions]}
     client.put_json(token, "/meetings/%s/breakoutSessions" % urllib.parse.quote(meeting_id, safe=""), body)
@@ -302,4 +347,5 @@ def push_preassignments(client, token, meeting_id, sessions, send_email):
     extra = sorted(shown[k] for k in set(got) - {s["name"].strip().lower() for s in sessions})
     if extra:
         problems.append("Webex also has these sessions, which aren't in the plan: %s." % ", ".join(extra))
-    return {"sent": len(sessions), "people": len(seen), "readBack": len(back), "problems": problems}
+    return {"sent": len(sessions), "people": len(seen), "readBack": len(back), "problems": problems,
+            "webinar": is_webinar(m)}

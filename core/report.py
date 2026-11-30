@@ -139,11 +139,14 @@ def merge_participants(items, meeting_end=None):
         r = people[key]
         r["connections"].sort(key=lambda c: c["joined"])
         r["breakouts"].sort(key=lambda b: (b["joined"] is None, b["joined"] or _dt.datetime.min.replace(tzinfo=_dt.timezone.utc)))
-        joins = r["joins"] + [c["joined"] for c in r["connections"]]
-        lefts = r["lefts"] + [c["left"] for c in r["connections"] if c["left"]]
+        # Webex ends a connection's times when the person goes into a breakout session and records the
+        # session separately (seen in a real webinar), so the time in the meeting is connections + sessions.
+        bo_spans = [(b["joined"], b["left"]) for b in r["breakouts"] if b["joined"] and b["left"]]
+        joins = r["joins"] + [c["joined"] for c in r["connections"]] + [a for a, _ in bo_spans]
+        lefts = r["lefts"] + [c["left"] for c in r["connections"] if c["left"]] + [b for _, b in bo_spans]
         r["first"] = min(joins) if joins else None
         r["last"] = max(lefts) if lefts else None
-        secs = union_seconds([(c["joined"], c["left"]) for c in r["connections"]])
+        secs = union_seconds([(c["joined"], c["left"]) for c in r["connections"]] + bo_spans)
         if not secs and r["first"] and r["last"]:
             secs = max(0.0, (r["last"] - r["first"]).total_seconds())
         r["seconds"] = secs
@@ -388,7 +391,8 @@ def build_report(meeting, participants, sessions=None, csv_rooms=None, registrat
         about += [["Registration report", (registrations or {}).get("source", "")],
                   ["Registered but didn't join", len(no_show)]]
     about += [
-        ["Minutes in meeting", "Time connected, counting overlapping connections (e.g. app + phone) once."],
+        ["Minutes in meeting", "Time connected, in the main session or a breakout session, counting overlapping "
+                               "connections (e.g. app + phone) once."],
         ["Minutes in main session", "Minutes in meeting minus minutes in breakout sessions."],
         ["Source", "Webex REST API: GET /meetingParticipants and GET /meetings/{id}/breakoutSessions "
                    "for the ended meeting."],

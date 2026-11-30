@@ -49,7 +49,7 @@ function refreshButtons() {
   if (!state) return;
   const m = state.event.meeting;
   $("liveFind").disabled = !m; $("aFind").disabled = !m;
-  renderPushNeeds(); updatePlanButton();
+  renderPushNeeds(); renderRegWebexNeeds(); updatePlanButton();
 }
 /* the open event changes when switching: answers that arrive later for the old event are dropped */
 let evSeq = 0;
@@ -91,6 +91,15 @@ function ask(title, bodyHtml, okLabel, opts) {
   });
 }
 
+/* what's different in a webinar (tested with a real webinar, November 2026) */
+const WEBINAR_SESSIONS_NOTE = "<b>In a webinar, preassignment is the only way to place people.</b> Once the breakout sessions start, " +
+  "preassigned attendees are sent to their session (they stay attendees), but the host can't move anyone or place someone who wasn't preassigned. " +
+  "To let people who weren't preassigned join a session, turn on <b>Let anyone join all sessions</b> when you start the breakout sessions " +
+  "(preassigned people can then switch sessions too).";
+const WEBINAR_LIVE_NOTE = "<b>Not available for webinars.</b> While a webinar runs, Webex doesn't give this app the list of who is in it " +
+  "(not even the host), and the host can't move attendees between breakout sessions. So the snapshot, action plan and session check only work for meetings. " +
+  "After the webinar, the <b>attendance report</b> shows everyone and the breakout sessions each person joined.";
+
 /* ================= state, events, meeting link ================= */
 async function loadState() {
   state = await api("/api/state");
@@ -107,13 +116,16 @@ function renderEvent() {
   $("evSwitch").setAttribute("data-tip", state.events.length < 2 ? "Switch event (there's only this one so far)" : "Switch to another event (" + (state.events.length - 1) + " more)");
   const m = ev.meeting;
   $("evMeeting").innerHTML = m
-    ? I("meetings-regular") + '<span>Webex meeting: <b>' + esc(m.title) + '</b>' + (m.meetingNumber ? ' &middot; ' + esc(m.meetingNumber) : '') +
+    ? I("meetings-regular") + '<span>' + (m.scheduledType === "webinar" ? "Webex webinar" : "Webex meeting") + ': <b>' + esc(m.title) + '</b>' + (m.meetingNumber ? ' &middot; ' + esc(m.meetingNumber) : '') +
       (m.start ? ' &middot; ' + esc(fmtTime(m.start)) : '') + '</span><button class="btn ghost small" type="button" id="evUnlink">' + I("unlink-regular") + 'Change</button>'
     : I("meetings-regular") + '<span class="names">No Webex meeting linked yet. Link it to find the live meeting, send sessions to Webex and get reports with one click.</span>';
   $("evLinkRow").hidden = !!m;
-  if (m && m.scheduledType === "webinar") $("evMeeting").innerHTML += msgHtml("<b>This is a Webex Webinar.</b> This version is made for Webex Meetings. " +
-    "In a webinar, Webex turns preassigned attendees into panelists, and while it runs it only lists panelists and attendees who were unmuted, " +
-    "so the action plan and the session check would miss people. The attendance report after the webinar works.", "warn", true);
+  if (m && m.scheduledType === "webinar") $("evMeeting").innerHTML += msgHtml(m.webcastView
+    ? "<b>This webinar uses webcast view.</b> Webex doesn't support breakout sessions in webcast view: turn it off in the webinar's settings in Webex, then link the webinar again."
+    : "<b>This is a Webex webinar.</b> Before: everything works as for a meeting. During: the live tools are off, because Webex doesn't list " +
+      "who is in a running webinar and the host can't move attendees, so preassign everyone beforehand. After: the attendance report works.",
+    m.webcastView ? "error" : "info", true);
+  renderDuringWebinar();
   if (m) $("evUnlink").onclick = () => api("/api/meeting/unlink").then(s => { state = s; renderEvent(); }).catch(e => msg("mEv", e.message));
   const f = ev.files, facts = [];
   if (f.staff) facts.push(I("document-regular") + "Sessions sheet: " + esc(f.staff.name));
@@ -125,7 +137,7 @@ function renderEvent() {
   $("liveFindLbl").textContent = m ? "Find the live meeting" : "Find the live meeting (link it above first)";
   $("aFindLbl").textContent = m ? "Find the sessions of " + m.title : "Find the sessions (link the meeting above first)";
   $("liveFind").disabled = !m; $("aFind").disabled = !m;
-  renderPushNeeds();
+  renderPushNeeds(); renderRegWebexNeeds(); renderPushManual();
 }
 $("evSwitch").onclick = async () => {
   const others = state.events.filter(e => e.id !== state.event.id);
@@ -172,7 +184,7 @@ function renderConn() {
   $("connChip").className = "chip " + (me ? "ok" : "off");
   $("connChip").innerHTML = me ? I("check-circle-filled") + '<span>' + esc(me.displayName) + '</span>' : I("sign-in-regular") + '<span>Connect to Webex</span>';
   $("disconnect").hidden = !me;
-  renderPushNeeds();
+  renderPushNeeds(); renderRegWebexNeeds();
   ["c1"].forEach(id => setEnabled(id, !!me));
 }
 $("connChip").onclick = () => showConnect($("connectCard").hidden);
@@ -305,16 +317,20 @@ function renderRegs(r) {
   $("nB").classList.toggle("done", !!r.loaded && !r.error);
   $("regHelp").innerHTML = 'The registration export (.csv or .xlsx), with at least a <b>name</b> and an <b>email</b> column' +
     (hasTracks ? ', plus each person\'s <b>preferred track</b>, matching one of: ' + staffTracks.map(t => '&ldquo;' + esc(t) + '&rdquo;').join(", ") + '.' : '.') +
-    ' The same file is used during the meeting (to place people who weren\'t preassigned) and after it (who didn\'t join).';
+    ' Or click <b>Load from Webex</b> to get them from the linked meeting or webinar, with the answers to its registration questions.' +
+    ' The same registrations are used during the meeting (to place people who weren\'t preassigned) and after it (who didn\'t join).';
+  const wx = r.webex, wxNote = wx ? '<p class="hint">From Webex (' + esc(wx.at) + '): ' + plural(wx.approved, "approved registration") +
+    (wx.pending || wx.rejected ? '. Left out: ' + [wx.pending ? wx.pending + " pending approval" : "", wx.rejected ? wx.rejected + " rejected" : ""].filter(Boolean).join(", ") : '') +
+    '. Click <b>Load from Webex</b> again for people who registered since.</p>' : '';
   let ready = false;
   if (!r.loaded) $("regInfo").innerHTML = "";
-  else if (r.error) { $("regInfo").innerHTML = msgHtml(r.error); }
-  else if (!r.staffLoaded) $("regInfo").innerHTML = okLine(plural(r.people, "person", "people") + ' in <b>' + esc(r.source) + '</b>') + '<p class="hint">Add the sessions sheet (step 1) to create session assignments from it.</p>';
+  else if (r.error) { $("regInfo").innerHTML = msgHtml(r.error) + wxNote; }
+  else if (!r.staffLoaded) $("regInfo").innerHTML = okLine(plural(r.people, "person", "people") + ' in <b>' + esc(r.source) + '</b>') + wxNote + '<p class="hint">Add the sessions sheet (step 1) to create session assignments from it.</p>';
   else {
     ready = true;
     let html = okLine(plural(r.rows, "registration") + ' read from <b>' + esc(r.source) + '</b>') +
       '<p class="hint">Columns used: Name = &ldquo;' + esc(r.columns.name) + '&rdquo;, Email = &ldquo;' + esc(r.columns.email) + '&rdquo;' +
-      (r.hasTracks ? ', Track = &ldquo;' + esc(r.columns.track) + '&rdquo;' : '') + '.' + (r.noEmail ? ' ' + r.noEmail + ' row(s) have no valid email and will be skipped.' : '') + '</p>';
+      (r.hasTracks ? ', Track = &ldquo;' + esc(r.columns.track) + '&rdquo;' : '') + '.' + (r.noEmail ? ' ' + r.noEmail + ' row(s) have no valid email and will be skipped.' : '') + '</p>' + wxNote;
     if (r.hasTracks) {
       html += '<div class="tablewrap"><table><thead><tr><th>Preferred track</th><th class="n">Registrations</th></tr></thead><tbody>' +
         r.byTrack.map(t => '<tr><td>' + esc(t.track) + '</td><td class="n">' + t.count + '</td></tr>').join("") + '</tbody></table></div>';
@@ -334,6 +350,21 @@ async function refreshRegs(body) {
 }
 $("regFile").onchange = async () => { const up = await readFile($("regFile")).catch(e => (msg("mB", e.message), null)); $("regFile").value = ""; if (up) await refreshRegs({upload: up}); loadState(); };
 $("regRemove").onclick = async () => { await refreshRegs({remove: true}); loadState(); };
+$("regWebex").onclick = () => busy($("regWebex"), "Loading", async () => {
+  msg("mB", "");
+  const stale = guard();
+  try { const r = await api("/api/registrations/webex"); if (stale()) return; renderRegs(r); await loadState(); }
+  catch (e) { if (!stale()) msg("mB", e.message); }
+});
+function renderRegWebexNeeds() {
+  if (!state) return;
+  const needs = [];
+  if (!me) needs.push("connect to Webex (top right)");
+  if (!state.event.meeting) needs.push("link the event to its Webex meeting (at the top)");
+  $("regWebexNeeds").textContent = needs.length ? "To load registrations from Webex, first " + needs.join(" and ") + "." : "";
+  $("regWebexNeeds").hidden = !needs.length;
+  $("regWebex").disabled = needs.length > 0;
+}
 
 /* ================= BEFORE: C create the assignments ================= */
 $("optExclude").onchange = () => { $("optDomain").disabled = !$("optExclude").checked; };
@@ -378,7 +409,14 @@ function renderPushManual() {
   const f = state && state.event.files.assignments;
   setEnabled("cD", !!f);
   $("nD").classList.toggle("done", !!(state && state.event.pushed));
-  $("pushManual").innerHTML = !f ? '<p class="hint top">Create the session assignments first (step 3).</p>' :
+  const m = state && state.event.meeting, webinar = !!(m && m.scheduledType === "webinar");
+  $("pushManual").innerHTML = !f ? '<p class="hint top">Create the session assignments first (step 3).</p>' : webinar ?
+    msgHtml('<b>Import the CSV into the webinar:</b><ol>' +
+      '<li>On your Webex site, open <b>Webinars</b> and select the webinar.</li>' +
+      '<li>In the <b>Breakout sessions</b> section, click <b>Preassign</b> &rarr; <b>Import from CSV</b>, and upload <b>' + esc(f.name) + '</b>.</li>' +
+      '<li>Check the session counts and save.</li></ol>' +
+      '<p style="margin:6px 0 0">Webex invites everyone in the CSV and may email them when you save. The CSV is in this event\'s files.</p>', "info", true) +
+    msgHtml(WEBINAR_SESSIONS_NOTE, "info", true) :
     msgHtml('<b>Import the CSV into Webex:</b><ol>' +
       '<li>On your Webex site, open the meeting, click <b>Edit</b>, then <b>Advanced settings &rarr; Scheduling options</b>.</li>' +
       '<li>Check <b>Enable breakout sessions</b> &rarr; <b>Preassign breakout sessions</b> &rarr; <b>Import from CSV</b>, and upload <b>' + esc(f.name) + '</b>.</li>' +
@@ -410,24 +448,28 @@ $("pushCheck").onclick = () => busy($("pushCheck"), "Checking", async () => {
     const stale = guard();
     const p = await api("/api/push/preview");
     if (stale()) return;
-    const cur = p.current.length ? '<p>The meeting already has ' + plural(p.current.length, "breakout session") + ' (' + esc(p.current.slice(0, 6).map(c => c.name).join(", ")) +
-      (p.current.length > 6 ? ", &hellip;" : "") + '). They will be replaced by the sessions in ' + esc(p.csvName) + '.</p>' : '<p>The meeting has no breakout sessions yet.</p>';
+    const what = p.webinar ? "webinar" : "meeting", people = plural(p.people, "person", "people");
+    const cur = p.current.length ? '<p>The ' + what + ' already has ' + plural(p.current.length, "breakout session") + ' (' + esc(p.current.slice(0, 6).map(c => c.name).join(", ")) +
+      (p.current.length > 6 ? ", &hellip;" : "") + '). They will be replaced by the sessions in ' + esc(p.csvName) + '.</p>' : '<p>The ' + what + ' has no breakout sessions yet.</p>';
+    const webinarNote = p.webinar ? msgHtml(WEBINAR_SESSIONS_NOTE, "info", true) : '';
     $("pushPreview").innerHTML = '<div class="box"><h3>' + I("meetings-regular") + ' ' + esc(p.meeting.title) + '</h3><p class="hint top">' +
-      (p.meeting.meetingNumber ? 'Meeting ' + esc(p.meeting.meetingNumber) + ' &middot; ' : '') + esc(fmtTime(p.meeting.start)) + '</p>' + cur +
+      (p.webinar ? 'Webinar ' : 'Meeting ') + (p.meeting.meetingNumber ? esc(p.meeting.meetingNumber) + ' &middot; ' : '') + esc(fmtTime(p.meeting.start)) + '</p>' +
+      cur + webinarNote +
       '<label class="check"><input type="checkbox" id="pushEmail"> Let Webex email the host and everyone invited</label>' +
-      '<button class="btn primary" type="button" id="pushSend">' + I("send-regular") + 'Send ' + plural(p.rooms, "session") + ' (' + plural(p.people, "person", "people") + ') to Webex</button></div>';
+      '<button class="btn primary" type="button" id="pushSend">' + I("send-regular") + 'Send ' + plural(p.rooms, "session") + ' (' + people + ') to Webex</button></div>';
     $("pushSend").onclick = async () => {
       const email = $("pushEmail").checked;
-      const ok = await ask("Change the meeting in Webex?", '<p>This sets the breakout sessions of <b>' + esc(p.meeting.title) + '</b> to ' + plural(p.rooms, "session") +
-        ' with ' + plural(p.people, "person", "people") + '.</p>' + (p.current.length ? msgHtml("The " + p.current.length + " breakout sessions it has now are replaced.", "warn") : "") +
-        '<p>' + (email ? "Webex will email the host and everyone invited." : "Webex won't send emails.") + ' Everyone in the CSV is invited to the meeting.</p>', "Send to Webex", {icon: "send-regular"});
+      const ok = await ask("Change the " + what + " in Webex?", '<p>This sets the breakout sessions of <b>' + esc(p.meeting.title) + '</b> to ' + plural(p.rooms, "session") +
+        ' with ' + people + '.</p>' + (p.current.length ? msgHtml("The " + p.current.length + " breakout sessions it has now are replaced.", "warn") : "") +
+        '<p>' + (email ? "Webex will email the host and everyone invited." : "Webex won't send emails.") + ' Everyone in the CSV is invited to the ' + what + '.</p>', "Send to Webex", {icon: "send-regular"});
       if (!ok) return;
       await busy($("pushSend"), "Sending", async () => {
         try {
           const r = await api("/api/push/send", {meetingId: p.meeting.id, sendEmail: email});
           $("pushPreview").innerHTML = r.problems.length
             ? msgHtml("Sent, but Webex's copy doesn't fully match the plan:<br>" + r.problems.map(esc).join("<br>"), "warn", true)
-            : msgHtml("Done. Webex now has " + plural(r.readBack, "breakout session") + " with " + plural(r.people, "person", "people") + " preassigned (checked by reading them back).", "good");
+            : msgHtml("Done. Webex now has " + plural(r.readBack, "breakout session") + " with " + plural(r.people, "person", "people") + " preassigned (checked by reading them back)." +
+              "", "good");
           await loadState(); renderPushManual();
         } catch (e) { msg("mD", e.message); }
       });
@@ -436,9 +478,23 @@ $("pushCheck").onclick = () => busy($("pushCheck"), "Checking", async () => {
 });
 
 /* ================= DURING: 1 live meeting ================= */
+function renderDuringWebinar() {
+  const m = state && state.event.meeting, webinar = !!(m && m.scheduledType === "webinar");
+  $("duringWebinar").innerHTML = webinar ? msgHtml(WEBINAR_LIVE_NOTE, "info", true) : "";
+  $("duringWebinar").hidden = !webinar;
+  ["c1", "c2", "c3", "c4"].forEach(id => { $(id).hidden = webinar; });
+}
 function selectLive(m) {
-  liveMeeting = m;
   $("liveMeetings").querySelectorAll(".meeting").forEach(el => el.setAttribute("aria-pressed", el.dataset.id === m.id ? "true" : "false"));
+  if (m.scheduledType === "webinar") {           // picked from "Show my live meetings"
+    liveMeeting = null;
+    msg("m1", WEBINAR_LIVE_NOTE, "info", true);
+    ["c2", "c3", "c4"].forEach(id => setEnabled(id, false));
+    $("n1").classList.remove("done");
+    return;
+  }
+  msg("m1", "");
+  liveMeeting = m;
   ["c2", "c3", "c4"].forEach(id => setEnabled(id, true));
   $("n1").classList.add("done");
   updatePlanButton();
@@ -446,7 +502,7 @@ function selectLive(m) {
 function renderLive(list) {
   $("liveMeetings").innerHTML = list.map(m =>
     '<button type="button" class="meeting" aria-pressed="false" data-id="' + esc(m.id) + '">' + I("meetings-regular") +
-      '<span class="grow"><span class="t">' + esc(m.title) + '</span><br><span class="m">' + (m.meetingNumber ? "Meeting " + esc(m.meetingNumber) + " &middot; " : "") +
+      '<span class="grow"><span class="t">' + esc(m.title) + '</span><br><span class="m">' + (m.meetingNumber ? (m.scheduledType === "webinar" ? "Webinar " : "Meeting ") + esc(m.meetingNumber) + " &middot; " : "") +
       (m.start ? "started " + esc(fmtTime(m.start)) : "") + '</span></span>' +
       '<span class="tag ' + (m.how === "latest" ? "warn" : "good") + '">' + (m.how === "latest" ? "Latest session" : "Live now") + '</span></button>').join("");
   $("liveMeetings").querySelectorAll(".meeting").forEach((el, i) => el.onclick = () => selectLive(list[i]));

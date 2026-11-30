@@ -2,6 +2,12 @@
 
 The text under each version is what the app shows in its "update available" banner.
 
+## 2.1.0
+
+- **Webex Webinars.** Link a webinar like a meeting: registrations, session assignments and sending them to Webex work the same way. During a webinar, Webex doesn't list who is in it, so the "During the meeting" tab explains what to do instead. The attendance report after a webinar works.
+- **Attendance report: more accurate minutes.** Time in breakout sessions now always counts as time in the meeting, and "Last left" includes the end of the last breakout session.
+- **Load registrations from Webex**, with the answers to the registration questions, instead of uploading the export. Uploading a file still works.
+
 ## 2.0.0
 
 - **New name: Webex Breakout Session Manager**, and it now uses Webex's own words: breakout *sessions*. The steps in every tab are numbered.

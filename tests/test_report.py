@@ -130,6 +130,27 @@ junk = R.build_report(meeting, [None, {"email": "x@y.example", "devices": [None,
 check("junk records from Webex: no crash", junk["summary"]["entries"] == 1)
 check("people-only registration parser", len(B.parse_people(B.read_table(b"Name,Email\nA B,a@b.example\n", "x.csv"))) == 1)
 
+# ---------------- unit: the shape of real Webex data (seen in a webinar) ----------------
+# A connection's times stop when the person goes into a breakout session; the session is recorded
+# separately; a second round of sessions has new ids but the same names; a rejoin is a new record.
+T = lambda h, m: "2026-11-18T%02d:%02d:00.000Z" % (h, m)
+W = lambda j, l: {"deviceType": "web", "joinedTime": j, "leftTime": l}
+real = [
+    {"id": "q1", "displayName": "Ann Field", "email": "ann@example.org", "joinedTime": T(9, 0), "leftTime": T(9, 10),
+     "devices": [W(T(9, 0), T(9, 10))], "breakoutSessionsAttended": [{"id": "s1", "name": "Sales", "joinedTime": T(9, 10), "leftTime": T(9, 20)}]},
+    {"id": "q2", "displayName": "Ann Field", "email": "ann@example.org", "joinedTime": T(9, 20), "leftTime": T(9, 25),
+     "devices": [W(T(9, 20), T(9, 25))], "breakoutSessionsAttended": [{"id": "s3", "name": "Sales", "joinedTime": T(9, 25), "leftTime": T(9, 40)}]},
+]
+held = [{"id": "s1", "name": "Sales"}, {"id": "s2", "name": "Tech"}, {"id": "s3", "name": "Sales"}, {"id": "s4", "name": "Tech"}]
+ro = R.build_report({"id": "x", "title": "W", "start": T(9, 0), "end": T(9, 40)}, real, held)
+ann = as_dicts({n: r for n, r, _w, _o in ro["sheets"]}["Attendees"])[0]
+check("real shape: time in sessions counts as time in the meeting (40 = 25 + 15)",
+      (ann["Minutes in meeting"], ann["Minutes in breakout sessions"], ann["Minutes in main session"]) == (40.0, 25.0, 15.0),
+      str((ann["Minutes in meeting"], ann["Minutes in breakout sessions"], ann["Minutes in main session"])))
+check("real shape: last left is when the last session ended", ann["Last left"] == R.local(u(9, 40)), str(ann["Last left"]))
+check("real shape: two rounds of a session with the same name are one session",
+      ann["Breakout sessions attended"] == "Sales" and ro["summary"]["rooms"] == 2, str(ro["summary"]))
+
 # ---------------- end to end: real app process against the mock ----------------
 MOCK_PORT, APP_PORT = 9996, 8792
 home = tempfile.mkdtemp()
