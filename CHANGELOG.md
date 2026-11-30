@@ -5,8 +5,9 @@ The text under each version is what the app shows in its "update available" bann
 ## 2.1.0
 
 - **Webex Webinars.** Link a webinar like a meeting: registrations, session assignments and sending them to Webex work the same way. During a webinar, Webex doesn't list who is in it, so the "During the meeting" tab explains what to do instead. The attendance report after a webinar works.
-- **Attendance report: more accurate minutes.** Time in breakout sessions now always counts as time in the meeting, and "Last left" includes the end of the last breakout session.
 - **Load registrations from Webex**, with the answers to the registration questions, instead of uploading the export. Uploading a file still works.
+- **Attendance report: more accurate minutes.** Time in breakout sessions now always counts as time in the meeting, and "Last left" includes the end of the last breakout session.
+- **Windows fixes:** saving files works when antivirus or OneDrive holds them briefly, the app uses your real Documents folder (also when it's in OneDrive), and the Start file checks for Python and explains problems instead of closing.
 
 ## 2.0.0
 
